@@ -1,3 +1,4 @@
+
 import { useState, useEffect, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
@@ -7,8 +8,6 @@ import {
   Mail,
   User,
   ShieldCheck,
-  Eye,
-  EyeOff,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../auth/AuthContext'
@@ -25,6 +24,7 @@ const ProfilePage = () => {
   const { user, token, updateProfile } = useAuth()
 
   const [loading, setLoading] = useState(false)
+
   const [formData, setFormData] = useState({
     email: '',
     displayName: '',
@@ -37,30 +37,58 @@ const ProfilePage = () => {
       setFormData({
         email: user.email ?? '',
         displayName: user.displayName ?? '',
-        role: (user as any).role ?? 'user', // role exists in backend User schema
+        role: (user as any).role ?? 'user',
       })
     }
   }, [user])
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleChange = (
+    e: ChangeEvent<HTMLInputElement | HTMLSelectElement>
+  ) => {
     const { name, value } = e.target
-    setFormData(prev => ({ ...prev, [name]: value }))
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }))
   }
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+
     if (!token) return
+
     setLoading(true)
+
     try {
-      const updates: Partial<{ email: string; displayName: string; role: 'user' | 'admin' }> = {}
-      if (formData.email) updates.email = formData.email.trim()
-      if (formData.displayName) updates.displayName = formData.displayName.trim()
-      if (formData.role) updates.role = formData.role as any
+      const updates: Partial<{
+        email: string
+        displayName: string
+        role: 'user' | 'admin'
+      }> = {}
+
+      if (formData.email) {
+        updates.email = formData.email.trim()
+      }
+
+      if (formData.displayName) {
+        updates.displayName = formData.displayName.trim()
+      }
+
+      if (formData.role) {
+        updates.role = formData.role as 'user' | 'admin'
+      }
+
       await updateProfile(updates)
+
       toast.success('Profile updated successfully')
       navigate('/dashboard')
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Unable to update profile')
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : 'Unable to update profile'
+      )
     } finally {
       setLoading(false)
     }
@@ -71,7 +99,7 @@ const ProfilePage = () => {
   }
 
   if (!user) {
-    // Not authenticated – redirect to sign‑in
+    // Not authenticated – redirect to sign-in
     navigate('/sign-in')
     return null
   }
@@ -88,6 +116,7 @@ const ProfilePage = () => {
           <ArrowLeft size={16} />
           Back
         </button>
+
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -95,14 +124,27 @@ const ProfilePage = () => {
           className="rounded-3xl border border-[#E8EDE8] bg-white p-5 shadow-sm sm:p-6"
         >
           <div className="mb-4 flex justify-center">
-            <h1 className="text-xl font-bold text-[#111827]">Edit Profile</h1>
+            <h1 className="text-xl font-bold text-[#111827]">
+              Edit Profile
+            </h1>
           </div>
+
           <form className="space-y-4" onSubmit={handleSubmit}>
             {/* Email */}
             <div>
-              <label htmlFor="email" className="mb-1.5 block text-xs font-semibold text-gray-700">Email address</label>
+              <label
+                htmlFor="email"
+                className="mb-1.5 block text-xs font-semibold text-gray-700"
+              >
+                Email address
+              </label>
+
               <div className="relative">
-                <Mail size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Mail
+                  size={17}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                />
+
                 <input
                   id="email"
                   name="email"
@@ -115,11 +157,22 @@ const ProfilePage = () => {
                 />
               </div>
             </div>
+
             {/* Display Name */}
             <div>
-              <label htmlFor="displayName" className="mb-1.5 block text-xs font-semibold text-gray-700">Display name</label>
+              <label
+                htmlFor="displayName"
+                className="mb-1.5 block text-xs font-semibold text-gray-700"
+              >
+                Display name
+              </label>
+
               <div className="relative">
-                <User size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <User
+                  size={17}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                />
+
                 <input
                   id="displayName"
                   name="displayName"
@@ -132,12 +185,23 @@ const ProfilePage = () => {
                 />
               </div>
             </div>
+
             {/* Role – only visible to admins */}
             {isAdmin && (
               <div>
-                <label htmlFor="role" className="mb-1.5 block text-xs font-semibold text-gray-700">Role</label>
+                <label
+                  htmlFor="role"
+                  className="mb-1.5 block text-xs font-semibold text-gray-700"
+                >
+                  Role
+                </label>
+
                 <div className="relative">
-                  <ShieldCheck size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <ShieldCheck
+                    size={17}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+
                   <select
                     id="role"
                     name="role"
@@ -151,15 +215,20 @@ const ProfilePage = () => {
                 </div>
               </div>
             )}
+
             {/* Submit */}
             <button
               type="submit"
               disabled={loading}
-              className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#00A87D] py-3 text-sm font-semibold text-white transition hover:bg-[#008A66] disabled:opacity-60 disabled:cursor-not-allowed"
+              className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#00A87D] py-3 text-sm font-semibold text-white transition hover:bg-[#008A66] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? 'Saving...' : 'Save Changes'}
+
               {!loading && (
-                <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+                <ArrowRight
+                  size={16}
+                  className="transition-transform group-hover:translate-x-1"
+                />
               )}
             </button>
           </form>
@@ -169,4 +238,4 @@ const ProfilePage = () => {
   )
 }
 
-export default ProfilePage;
+export default ProfilePage

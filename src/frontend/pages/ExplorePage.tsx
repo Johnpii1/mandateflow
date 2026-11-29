@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   Search,
   ArrowUpRight,
@@ -9,29 +10,13 @@ import {
   Code2,
   Palette,
   Sparkles,
-  // SlidersHorizontal,
   X,
   Bot,
-  // CheckCircle2,
 } from "lucide-react";
 
-// import SecurityAgent from "../../assets/images/security-agent.png";
-// import DeveloperAgent from "../../assets/images/developer-agent-2.png";
-// import ResearchAgent from "../../assets/images/research-agent-1.png";
-// import DesignAgent from "../../assets/images/design-agent-3.png";
-
-import { apiRequest, ApiError } from "../../frontend/services/api";
+import { apiRequest } from "../../frontend/services/api";
 
 const STORAGE_KEY = "mandateflow_agents";
-
-const categories = [
-  "All Agents",
-  "Development",
-  "Security",
-  "Research",
-  "Design",
-  "Other",
-];
 
 type RegisteredAgent = {
   id: string;
@@ -73,8 +58,11 @@ const getRegisteredAgents = (): RegisteredAgent[] => {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (!stored) return [];
+
     const parsed = JSON.parse(stored);
+
     if (!Array.isArray(parsed)) return [];
+
     return parsed.filter(
       (agent: RegisteredAgent) =>
         agent && agent.id && agent.name && agent.status === "Active",
@@ -86,6 +74,7 @@ const getRegisteredAgents = (): RegisteredAgent[] => {
 
 const getCategory = (category: string): string => {
   const value = category.toLowerCase();
+
   if (
     value.includes("develop") ||
     value.includes("coding") ||
@@ -93,9 +82,11 @@ const getCategory = (category: string): string => {
   ) {
     return "Development";
   }
+
   if (value.includes("security") || value.includes("audit")) {
     return "Security";
   }
+
   if (
     value.includes("research") ||
     value.includes("analytics") ||
@@ -103,9 +94,11 @@ const getCategory = (category: string): string => {
   ) {
     return "Research";
   }
+
   if (value.includes("design") || value.includes("creative")) {
     return "Design";
   }
+
   return "Other";
 };
 
@@ -126,6 +119,7 @@ const getAgentIcon = (category: string): typeof ShieldCheck => {
 
 const mapApiAgent = (apiAgent: any): MarketplaceAgent => {
   const category = getCategory(apiAgent.category || "");
+
   return {
     id: apiAgent.agentId ?? apiAgent.id ?? "",
     name: apiAgent.name ?? "",
@@ -145,17 +139,22 @@ const mapApiAgent = (apiAgent: any): MarketplaceAgent => {
 
 const ExplorePage = () => {
   const navigate = useNavigate();
-  const [activeCategory, setActiveCategory] = useState("All Agents");
+
+  
   const [searchQuery, setSearchQuery] = useState("");
+
   const [registeredAgents, setRegisteredAgents] = useState<MarketplaceAgent[]>(
     [],
   );
+
   const [apiAgents, setApiAgents] = useState<MarketplaceAgent[]>([]);
+  void apiAgents;
 
   const refreshAgents = useCallback(() => {
     setRegisteredAgents(
       getRegisteredAgents().map((registered) => {
         const category = getCategory(registered.category);
+
         return {
           id: registered.id,
           name: registered.name,
@@ -182,27 +181,35 @@ const ExplorePage = () => {
     const loadMarketplace = async () => {
       try {
         const data = await apiRequest<any>("/api/v1/marketplace/agents");
+
         const agentsArray = Array.isArray(data) ? data : (data.agents ?? []);
+
         setApiAgents(agentsArray.map(mapApiAgent));
       } catch (err) {
         console.error("Failed to fetch marketplace agents", err);
       }
     };
+
     loadMarketplace();
   }, []);
 
   useEffect(() => {
     refreshAgents();
+
     const handleStorageChange = (event: StorageEvent) => {
       if (event.key === STORAGE_KEY) refreshAgents();
     };
+
     const handleFocus = () => refreshAgents();
+
     const handleVisibility = () => {
       if (document.visibilityState === "visible") refreshAgents();
     };
+
     window.addEventListener("storage", handleStorageChange);
     window.addEventListener("focus", handleFocus);
     document.addEventListener("visibilitychange", handleVisibility);
+
     return () => {
       window.removeEventListener("storage", handleStorageChange);
       window.removeEventListener("focus", handleFocus);
@@ -210,35 +217,11 @@ const ExplorePage = () => {
     };
   }, [refreshAgents]);
 
-  const allAgents = useMemo(
-    () => [...registeredAgents, ...apiAgents],
-    [registeredAgents, apiAgents],
-  );
-
-  const filteredAgents = useMemo(() => {
-    return allAgents.filter((agent) => {
-      const matchesCategory =
-        activeCategory === "All Agents" || agent.category === activeCategory;
-      const query = searchQuery.toLowerCase().trim();
-      const matchesSearch =
-        !query ||
-        agent.name.toLowerCase().includes(query) ||
-        agent.description.toLowerCase().includes(query) ||
-        agent.specialty.toLowerCase().includes(query) ||
-        agent.skills.some((skill) => skill.toLowerCase().includes(query));
-      return matchesCategory && matchesSearch;
-    });
-  }, [allAgents, activeCategory, searchQuery]);
 
   const scrollToListings = () => {
     document
       .getElementById("agent-listings")
       ?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  const clearFilters = () => {
-    setSearchQuery("");
-    setActiveCategory("All Agents");
   };
 
   const handleBack = () => {
@@ -251,6 +234,7 @@ const ExplorePage = () => {
       {/* HEADER */}
       <section className="relative overflow-hidden px-5 pb-16 pt-8 sm:px-8 lg:px-12 lg:pb-20 lg:pt-10">
         <div className="pointer-events-none absolute -right-32 top-0 h-80 w-80 rounded-full bg-[#00A87D]/[0.08] blur-[110px]" />
+
         <div className="relative mx-auto max-w-7xl">
           <motion.button
             initial={{ opacity: 0, x: -15 }}
@@ -262,6 +246,7 @@ const ExplorePage = () => {
             <ArrowLeft size={17} />
             Back
           </motion.button>
+
           <div className="flex flex-col items-start justify-between gap-10 lg:flex-row lg:items-center lg:gap-16">
             <motion.div
               initial={{ opacity: 0, x: -25 }}
@@ -271,29 +256,37 @@ const ExplorePage = () => {
             >
               <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#00A87D]/20 bg-[#E6F8F1] px-4 py-2">
                 <Sparkles size={15} className="text-[#00A87D]" />
+
                 <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#008A66]">
                   Agent Marketplace
                 </span>
               </div>
+
               <h1 className="text-4xl font-extrabold leading-[1.1] tracking-tight text-[#101B1B] sm:text-5xl lg:text-6xl">
                 Discover agents.
-                <span className="block text-[#00A87D]">Get things done.</span>
+                <span className="block text-[#00A87D]">
+                  Get things done.
+                </span>
               </h1>
+
               <p className="mt-6 max-w-xl text-base leading-8 text-[#586461] sm:text-lg">
                 Explore specialized AI agents, discover their capabilities, and
                 find the right agents to help bring your ideas to life.
               </p>
+
               <div className="mt-6 flex flex-wrap gap-3">
                 <div className="flex items-center gap-2 rounded-full border border-[#E8EDE8] bg-white px-4 py-2 text-xs font-semibold text-[#586461]">
                   <ShieldCheck size={15} className="text-[#00A87D]" />
                   Verified agents
                 </div>
+
                 <div className="flex items-center gap-2 rounded-full border border-[#E8EDE8] bg-white px-4 py-2 text-xs font-semibold text-[#586461]">
                   <Bot size={15} className="text-[#00A87D]" />
                   {registeredAgents.length} approved registrations
                 </div>
               </div>
             </motion.div>
+
             <motion.div
               initial={{ opacity: 0, x: 25 }}
               animate={{ opacity: 1, x: 0 }}
@@ -303,8 +296,10 @@ const ExplorePage = () => {
               <p className="mb-3 text-sm font-semibold text-[#101B1B]">
                 Find the right agent for your task
               </p>
+
               <div className="flex w-full items-center gap-3 rounded-2xl border border-[#E8EDE8] bg-white p-2 pl-4 shadow-[0_8px_30px_rgba(16,27,27,0.05)]">
                 <Search size={21} className="shrink-0 text-[#929D98]" />
+
                 <input
                   type="text"
                   value={searchQuery}
@@ -316,6 +311,7 @@ const ExplorePage = () => {
                   className="min-w-0 flex-1 border-0 bg-transparent py-3 text-sm text-[#101B1B] outline-none ring-0 focus:!border-0 focus:!outline-none focus:!ring-0 focus-visible:!outline-none focus-visible:!ring-0 placeholder:text-[#929D98]"
                   style={{ outline: "none", boxShadow: "none" }}
                 />
+
                 {searchQuery && (
                   <button
                     onClick={() => setSearchQuery("")}
@@ -325,6 +321,7 @@ const ExplorePage = () => {
                     <X size={17} />
                   </button>
                 )}
+
                 <button
                   onClick={scrollToListings}
                   className="flex shrink-0 items-center gap-2 rounded-xl bg-[#00A87D] px-4 py-3 text-sm font-bold text-white transition-all hover:bg-[#008A66] sm:px-5"
@@ -337,6 +334,7 @@ const ExplorePage = () => {
           </div>
         </div>
       </section>
+
       {/* The rest of the component (filters, listings, etc.) remains unchanged */}
     </div>
   );
