@@ -1,784 +1,217 @@
-
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import {
-  LayoutDashboard,
-  Bot,
-  ClipboardCheck,
-  CheckCircle2,
-  XCircle,
-  Clock3,
+  AlertCircle,
+  Archive,
   ArrowLeft,
   ArrowUpRight,
-  Search,
-  ShieldCheck,
+  Bot,
+  CheckCircle2,
+  Clock3,
   ExternalLink,
   FileText,
-  Code2,
   Globe,
-  X,
-  AlertCircle,
+  LayoutDashboard,
+  RefreshCw,
+  Search,
+  ShieldCheck,
   Users,
+  X,
+  XCircle,
 } from 'lucide-react'
+import { ApiError, apiRequest } from '../services/api'
+import { useAuth } from '../auth/AuthContext'
 
-type Agent = {
-  id: string
+type AgentStatus = 'draft' | 'active' | 'suspended' | 'archived'
+type VerificationStatus = 'unverified' | 'pending' | 'verified'
+type Pricing = { model: 'fixed' | 'hourly' | 'per-task'; amount: string; token: string; chainId: number }
+type AdminAgent = {
+  _id: string
+  agentId: string
   name: string
+  slug: string
+  description: string
+  avatarUrl?: string
   category: string
-  specialty?: string
-  description?: string
-  framework?: string
-  pricingModel?: string
-  price?: string
-  capabilities?: string[]
-  endpoint?: string
-  documentation?: string
-  status: string
-  tasks?: number
-  earnings?: number
-  rating?: number
-  createdAt?: string
-  rejectionReason?: string
-  verifiedAt?: string
+  capabilities: string[]
+  serviceDescription: string
+  pricing: Pricing
+  endpointUrl?: string
+  status: AgentStatus
+  verificationStatus: VerificationStatus
+  isDiscoverable: boolean
+  createdAt: string
+  updatedAt: string
+}
+type AgentsResponse = {
+  agents: AdminAgent[]
+  pagination: { page: number; limit: number; total: number; pages: number }
+}
+type Tab = 'all' | AgentStatus
+
+const PAGE_SIZE = 100
+const tabs: { value: Tab; label: string }[] = [
+  { value: 'all', label: 'All agents' },
+  { value: 'draft', label: 'Pending' },
+  { value: 'active', label: 'Active' },
+  { value: 'suspended', label: 'Suspended' },
+  { value: 'archived', label: 'Archived' },
+]
+const statusLabel: Record<AgentStatus, string> = {
+  draft: 'Pending review', active: 'Active', suspended: 'Suspended', archived: 'Archived',
+}
+const statusStyle: Record<AgentStatus, string> = {
+  draft: 'bg-amber-50 text-amber-700', active: 'bg-emerald-50 text-emerald-700',
+  suspended: 'bg-orange-50 text-orange-700', archived: 'bg-slate-100 text-slate-600',
 }
 
-const STORAGE_KEY = 'mandateflow_agents'
-
-const getAgents = (): Agent[] => {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    return stored ? JSON.parse(stored) : []
-  } catch {
-    return []
+async function fetchAllAgents(token: string): Promise<AdminAgent[]> {
+  const firstPage = await apiRequest<AgentsResponse>(`/api/v1/admin/agents?page=1&limit=${PAGE_SIZE}`, { token })
+  const allAgents = [...firstPage.agents]
+  for (let page = 2; page <= firstPage.pagination.pages; page += 1) {
+    const result = await apiRequest<AgentsResponse>(`/api/v1/admin/agents?page=${page}&limit=${PAGE_SIZE}`, { token })
+    allAgents.push(...result.agents)
   }
+  return allAgents
+}
+
+const formatDate = (value?: string) => {
+  if (!value) return 'Not provided'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? 'Not provided' : date.toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 const AdminVerificationPage = () => {
-  const [agents, setAgents] = useState<Agent[]>(getAgents)
-  const [activeTab, setActiveTab] = useState('Pending Verification')
+  const { token } = useAuth()
+  const [agents, setAgents] = useState<AdminAgent[]>([])
+  const [activeTab, setActiveTab] = useState<Tab>('draft')
   const [search, setSearch] = useState('')
-  const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null)
-  const [rejectingAgent, setRejectingAgent] = useState<Agent | null>(null)
-  const [rejectionReason, setRejectionReason] = useState('')
+  const [selectedAgent, setSelectedAgent] = useState<AdminAgent | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [busyAgentId, setBusyAgentId] = useState<string | null>(null)
+  const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
 
-  const tabs = [
-    'Pending Verification',
-    'Active',
-    'Rejected',
-  ]
+  const loadAgents = useCallback(async () => {
+    if (!token) {
+      setError('Your admin session is unavailable. Please sign in again.')
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setError('')
+    try {
+      const result = await fetchAllAgents(token)
+      setAgents(result)
+      setSelectedAgent(current => current ? result.find(agent => agent.agentId === current.agentId) ?? null : null)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to load agent records.')
+    } finally {
+      setLoading(false)
+    }
+  }, [token])
+
+  useEffect(() => { void loadAgents() }, [loadAgents])
 
   const counts = useMemo(() => ({
-    pending: agents.filter(a => a.status === 'Pending Verification').length,
-    active: agents.filter(a => a.status === 'Active').length,
-    rejected: agents.filter(a => a.status === 'Rejected').length,
+    all: agents.length,
+    draft: agents.filter(agent => agent.status === 'draft').length,
+    active: agents.filter(agent => agent.status === 'active').length,
+    suspended: agents.filter(agent => agent.status === 'suspended').length,
+    archived: agents.filter(agent => agent.status === 'archived').length,
   }), [agents])
 
-  const filteredAgents = useMemo(() => {
-    return agents.filter(agent => {
-      const matchesTab = agent.status === activeTab
-      const matchesSearch =
-        agent.name.toLowerCase().includes(search.toLowerCase()) ||
-        agent.category.toLowerCase().includes(search.toLowerCase()) ||
-        (agent.specialty || '').toLowerCase().includes(search.toLowerCase())
+  const filteredAgents = useMemo(() => agents.filter(agent => {
+    const matchesTab = activeTab === 'all' || agent.status === activeTab
+    const query = search.trim().toLowerCase()
+    const matchesSearch = !query || [agent.name, agent.agentId, agent.category, agent.slug]
+      .some(value => value.toLowerCase().includes(query))
+    return matchesTab && matchesSearch
+  }), [agents, activeTab, search])
 
-      return matchesTab && matchesSearch
-    })
-  }, [agents, activeTab, search])
-
-  const saveAgents = (updatedAgents: Agent[]) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedAgents))
-    setAgents(updatedAgents)
-  }
-
-  const approveAgent = (agent: Agent) => {
-    const updatedAgents = agents.map(item =>
-      item.id === agent.id
-        ? {
-            ...item,
-            status: 'Active',
-            verifiedAt: new Date().toISOString(),
-            rejectionReason: '',
-          }
-        : item
-    )
-
-    saveAgents(updatedAgents)
-    setSelectedAgent(null)
-    setFeedback(`${agent.name} has been approved.`)
-  }
-
-  const rejectAgent = () => {
-    if (!rejectingAgent || !rejectionReason.trim()) return
-
-    const updatedAgents = agents.map(item =>
-      item.id === rejectingAgent.id
-        ? {
-            ...item,
-            status: 'Rejected',
-            rejectionReason: rejectionReason.trim(),
-            verifiedAt: new Date().toISOString(),
-          }
-        : item
-    )
-
-    saveAgents(updatedAgents)
-    setRejectingAgent(null)
-    setSelectedAgent(null)
-    setRejectionReason('')
-    setFeedback(`${rejectingAgent.name} has been rejected.`)
-  }
-
-  const formatDate = (date?: string) => {
-    if (!date) return 'Not provided'
-
-    return new Date(date).toLocaleDateString('en-US', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    })
-  }
-
-  const statusStyle = (status: string) => {
-    if (status === 'Active') {
-      return 'bg-emerald-50 text-emerald-700'
+  const updateAgentStatus = async (agent: AdminAgent, nextStatus: Exclude<AgentStatus, 'draft'>) => {
+    if (!token) {
+      setError('Your admin session is unavailable. Please sign in again.')
+      return
     }
+    if (nextStatus === 'archived' && !window.confirm(`Archive ${agent.name}? This action cannot be undone using the current admin API.`)) return
 
-    if (status === 'Rejected') {
-      return 'bg-red-50 text-red-700'
+    setBusyAgentId(agent.agentId)
+    setError('')
+    setFeedback('')
+    try {
+      const updated = await apiRequest<AdminAgent>(
+        `/api/v1/admin/agents/${encodeURIComponent(agent.agentId)}/status`,
+        { method: 'PATCH', token, body: { status: nextStatus } },
+      )
+      setAgents(current => current.map(item => item.agentId === updated.agentId ? updated : item))
+      setSelectedAgent(current => current?.agentId === updated.agentId ? updated : current)
+      setFeedback(`${updated.name} is now ${statusLabel[updated.status].toLowerCase()}.`)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to update this agent.')
+    } finally {
+      setBusyAgentId(null)
     }
+  }
 
-    return 'bg-amber-50 text-amber-700'
+  const actionButtons = (agent: AdminAgent, inModal = false) => {
+    const buttonBase = inModal ? 'flex-1' : ''
+    const busy = busyAgentId === agent.agentId
+    return <div className={`flex flex-wrap items-center gap-2 ${inModal ? 'border-t border-[#E8EDE8] pt-5' : ''}`}>
+      {agent.status === 'draft' && <>
+        <button disabled={busy} onClick={() => void updateAgentStatus(agent, 'active')} className={`${buttonBase} inline-flex items-center justify-center gap-2 rounded-xl bg-[#00A87D] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#008A66] disabled:opacity-50`}><CheckCircle2 size={15} />{busy ? 'Updating…' : 'Approve'}</button>
+        <button disabled={busy} onClick={() => void updateAgentStatus(agent, 'archived')} className={`${buttonBase} inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50`}><Archive size={15} />Archive</button>
+      </>}
+      {agent.status === 'active' && <>
+        <button disabled={busy} onClick={() => void updateAgentStatus(agent, 'suspended')} className={`${buttonBase} rounded-xl border border-orange-200 px-4 py-2.5 text-xs font-bold text-orange-700 hover:bg-orange-50 disabled:opacity-50`}>{busy ? 'Updating…' : 'Suspend'}</button>
+        <button disabled={busy} onClick={() => void updateAgentStatus(agent, 'archived')} className={`${buttonBase} rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50`}>Archive</button>
+      </>}
+      {agent.status === 'suspended' && <>
+        <button disabled={busy} onClick={() => void updateAgentStatus(agent, 'active')} className={`${buttonBase} rounded-xl bg-[#00A87D] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#008A66] disabled:opacity-50`}>{busy ? 'Updating…' : 'Reactivate'}</button>
+        <button disabled={busy} onClick={() => void updateAgentStatus(agent, 'archived')} className={`${buttonBase} rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50`}>Archive</button>
+      </>}
+      {agent.status === 'archived' && <span className="text-xs text-[#929D98]">No further status changes available</span>}
+    </div>
   }
 
   return (
     <div className="min-h-screen bg-[#F7F9F7] text-[#101B1B]">
       <div className="flex min-h-screen">
-
-        {/* SIDEBAR */}
         <aside className="hidden w-[260px] shrink-0 border-r border-[#E8EDE8] bg-white lg:flex lg:flex-col">
-          <div className="flex h-[82px] items-center gap-3 border-b border-[#E8EDE8] px-7">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#00A87D] text-white">
-              <Bot size={22} />
-            </div>
-
-            <div>
-              <h1 className="text-lg font-extrabold">MandateFlow</h1>
-              <p className="text-[10px] font-bold uppercase tracking-[2px] text-[#929D98]">
-                Administration
-              </p>
-            </div>
-          </div>
-
-          <div className="px-5 py-7">
-            <p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[2px] text-[#929D98]">
-              Workspace
-            </p>
-
-            <nav className="space-y-2">
-              <Link
-                to="/admin"
-                className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-[#586461] hover:bg-[#F5F8F5]"
-              >
-                <LayoutDashboard size={18} />
-                Dashboard
-              </Link>
-
-              <Link
-                to="/admin/verification"
-                className="flex items-center justify-between rounded-xl bg-[#E6F8F1] px-4 py-3 text-sm font-semibold text-[#008A66]"
-              >
-                <span className="flex items-center gap-3">
-                  <ClipboardCheck size={18} />
-                  Agent Verification
-                </span>
-
-                {counts.pending > 0 && (
-                  <span className="rounded-full bg-[#00A87D] px-2 py-0.5 text-[10px] font-bold text-white">
-                    {counts.pending}
-                  </span>
-                )}
-              </Link>
-
-              <Link
-                to="/dashboard"
-                className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-[#586461] hover:bg-[#F5F8F5]"
-              >
-                <Users size={18} />
-                User Dashboard
-              </Link>
-            </nav>
-          </div>
-
-          <div className="mt-auto border-t border-[#E8EDE8] p-5">
-            <div className="rounded-2xl bg-[#F5F8F5] p-4">
-              <div className="flex items-center gap-2">
-                <ShieldCheck size={18} className="text-[#00A87D]" />
-                <span className="text-xs font-bold">Verification Center</span>
-              </div>
-
-              <p className="mt-3 text-xs leading-5 text-[#929D98]">
-                Review submitted agents before granting marketplace access.
-              </p>
-
-              <span className="mt-3 inline-flex rounded-full bg-amber-50 px-3 py-1 text-[10px] font-bold text-amber-700">
-                Demo environment
-              </span>
-            </div>
-          </div>
+          <div className="flex h-[82px] items-center gap-3 border-b border-[#E8EDE8] px-7"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#00A87D] text-white"><Bot size={22} /></div><div><h1 className="text-lg font-extrabold">MandateFlow</h1><p className="text-[10px] font-bold uppercase tracking-[2px] text-[#929D98]">Administration</p></div></div>
+          <div className="px-5 py-7"><p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[2px] text-[#929D98]">Workspace</p><nav className="space-y-2"><Link to="/admin" className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-[#586461] hover:bg-[#F5F8F5]"><LayoutDashboard size={18} />Dashboard</Link><Link to="/admin/verification" className="flex items-center gap-3 rounded-xl bg-[#E6F8F1] px-4 py-3 text-sm font-semibold text-[#008A66]"><ShieldCheck size={18} />Agent Management{counts.draft > 0 && <span className="ml-auto rounded-full bg-[#00A87D] px-2 py-0.5 text-[10px] font-bold text-white">{counts.draft}</span>}</Link><Link to="/dashboard" className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-[#586461] hover:bg-[#F5F8F5]"><Users size={18} />User Dashboard</Link></nav></div>
+          <div className="mt-auto border-t border-[#E8EDE8] p-5"><div className="rounded-2xl bg-[#F5F8F5] p-4"><div className="flex items-center gap-2"><ShieldCheck size={18} className="text-[#00A87D]" /><span className="text-xs font-bold">Agent Management</span></div><p className="mt-3 text-xs leading-5 text-[#929D98]">Review and manage agent lifecycle status using the protected admin API.</p><span className="mt-3 inline-flex rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700">Connected admin API</span></div></div>
         </aside>
 
-        {/* MAIN */}
         <main className="min-w-0 flex-1">
-
-          {/* HEADER */}
-          <header className="flex h-[82px] items-center justify-between border-b border-[#E8EDE8] bg-white px-5 sm:px-8 lg:px-10">
-            <div>
-              <Link
-                to="/admin"
-                className="mb-1 inline-flex items-center gap-1 text-xs font-medium text-[#929D98] hover:text-[#00A87D]"
-              >
-                <ArrowLeft size={13} />
-                Back to dashboard
-              </Link>
-
-              <h2 className="text-lg font-bold sm:text-xl">
-                Agent Verification
-              </h2>
-            </div>
-
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E6F8F1] text-sm font-bold text-[#008A66]">
-              A
-            </div>
-          </header>
-
+          <header className="flex min-h-[82px] items-center justify-between border-b border-[#E8EDE8] bg-white px-5 py-4 sm:px-8 lg:px-10"><div><Link to="/admin" className="mb-1 inline-flex items-center gap-1 text-xs font-medium text-[#929D98] hover:text-[#00A87D]"><ArrowLeft size={13} />Back to dashboard</Link><h2 className="text-lg font-bold sm:text-xl">Agent Management</h2></div><button onClick={() => void loadAgents()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-[#E8EDE8] px-3 py-2.5 text-xs font-bold text-[#586461] hover:bg-[#F5F8F5] disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} />Refresh</button></header>
           <div className="mx-auto max-w-[1400px] space-y-7 p-5 sm:p-8 lg:p-10">
+            <section><div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#E6F8F1] px-3 py-1.5 text-[11px] font-bold text-[#008A66]"><ShieldCheck size={14} />TRUST & PLATFORM OPERATIONS</div><h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Manage agent submissions</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#929D98]">Review all agent records and control their status. Approving a draft activates it, marks it verified and makes it discoverable. Suspended agents can be reactivated; archived agents are terminal under the current API.</p></section>
 
-            {/* PAGE INTRO */}
-            <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-              <div>
-                <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#E6F8F1] px-3 py-1.5 text-[11px] font-bold text-[#008A66]">
-                  <ShieldCheck size={14} />
-                  TRUST & SAFETY
-                </div>
+            {error && <div role="alert" className="flex items-start justify-between gap-3 rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700"><span>{error}</span><button onClick={() => setError('')} aria-label="Dismiss error"><X size={16} /></button></div>}
+            {feedback && <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-[#BCEBD9] bg-[#E6F8F1] px-4 py-3 text-sm text-[#008A66]"><span className="flex items-center gap-2"><CheckCircle2 size={17} />{feedback}</span><button onClick={() => setFeedback('')} aria-label="Dismiss notification"><X size={16} /></button></div>}
 
-                <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-                  Review agent submissions
-                </h1>
+            <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">{tabs.map((tab, index) => { const value = counts[tab.value]; const Icon = tab.value === 'all' ? Bot : tab.value === 'draft' ? Clock3 : tab.value === 'active' ? CheckCircle2 : tab.value === 'suspended' ? AlertCircle : Archive; return <motion.button key={tab.value} onClick={() => setActiveTab(tab.value)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.04 }} className={`rounded-2xl border p-4 text-left transition ${activeTab === tab.value ? 'border-[#00A87D] bg-[#E6F8F1]' : 'border-[#E8EDE8] bg-white hover:border-[#BCEBD9]'}`}><div className="flex items-center justify-between gap-2"><Icon size={18} className={activeTab === tab.value ? 'text-[#008A66]' : 'text-[#929D98]'} /><span className="text-2xl font-extrabold">{loading ? '—' : value}</span></div><p className="mt-3 text-xs font-semibold text-[#586461]">{tab.label}</p></motion.button> })}</section>
 
-                <p className="mt-2 max-w-xl text-sm leading-6 text-[#929D98]">
-                  Evaluate registered agents, inspect their submitted
-                  information and decide whether they qualify for the
-                  MandateFlow marketplace.
-                </p>
-              </div>
-            </section>
-
-            {/* STATS */}
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {[
-                {
-                  label: 'Awaiting Review',
-                  value: counts.pending,
-                  icon: Clock3,
-                  color: 'bg-amber-50 text-amber-600',
-                },
-                {
-                  label: 'Approved Agents',
-                  value: counts.active,
-                  icon: CheckCircle2,
-                  color: 'bg-emerald-50 text-emerald-600',
-                },
-                {
-                  label: 'Rejected Agents',
-                  value: counts.rejected,
-                  icon: XCircle,
-                  color: 'bg-red-50 text-red-600',
-                },
-              ].map((item, index) => {
-                const Icon = item.icon
-
-                return (
-                  <motion.div
-                    key={item.label}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.08 }}
-                    className="rounded-2xl border border-[#E8EDE8] bg-white p-5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${item.color}`}>
-                        <Icon size={21} />
-                      </div>
-                    </div>
-
-                    <p className="mt-5 text-3xl font-extrabold">
-                      {item.value}
-                    </p>
-
-                    <p className="mt-1 text-sm font-medium text-[#586461]">
-                      {item.label}
-                    </p>
-                  </motion.div>
-                )
-              })}
-            </section>
-
-            {/* FEEDBACK */}
-            {feedback && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-[#BCEBD9] bg-[#E6F8F1] px-4 py-3 text-sm text-[#008A66]">
-                <span className="flex items-center gap-2">
-                  <CheckCircle2 size={17} />
-                  {feedback}
-                </span>
-
-                <button
-                  onClick={() => setFeedback('')}
-                  aria-label="Dismiss notification"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-            )}
-
-            {/* LIST CONTAINER */}
             <section className="overflow-hidden rounded-2xl border border-[#E8EDE8] bg-white">
+              <div className="space-y-5 border-b border-[#E8EDE8] p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold">Agent records</h3><p className="mt-1 text-xs text-[#929D98]">Data from GET /api/v1/admin/agents</p></div><span className="rounded-full bg-[#F5F8F5] px-3 py-1.5 text-xs font-semibold text-[#586461]">{filteredAgents.length} results</span></div><div className="flex flex-col justify-between gap-4 md:flex-row md:items-center"><div className="flex flex-wrap gap-2">{tabs.map(tab => <button key={tab.value} onClick={() => setActiveTab(tab.value)} className={`rounded-xl px-3 py-2.5 text-xs font-semibold transition ${activeTab === tab.value ? 'bg-[#101B1B] text-white' : 'bg-[#F5F8F5] text-[#586461] hover:bg-[#E6F8F1]'}`}>{tab.label}<span className="ml-2 opacity-70">{counts[tab.value]}</span></button>)}</div><div className="relative w-full md:max-w-[300px]"><Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#929D98]" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name, category or ID…" className="w-full rounded-xl border border-[#E8EDE8] bg-white py-3 pl-10 pr-4 text-sm outline-none transition placeholder:text-[#A8B1AC] focus:border-[#00A87D]" /></div></div></div>
 
-              {/* TABS AND SEARCH */}
-              <div className="space-y-5 border-b border-[#E8EDE8] p-5 sm:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-bold">Agent submissions</h3>
-                    <p className="mt-1 text-xs text-[#929D98]">
-                      Review and manage submitted agent profiles.
-                    </p>
-                  </div>
-
-                  <span className="rounded-full bg-[#F5F8F5] px-3 py-1.5 text-xs font-semibold text-[#586461]">
-                    {filteredAgents.length} results
-                  </span>
-                </div>
-
-                <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-                  <div className="flex flex-wrap gap-2">
-                    {tabs.map(tab => {
-                      const count =
-                        tab === 'Pending Verification'
-                          ? counts.pending
-                          : tab === 'Active'
-                            ? counts.active
-                            : counts.rejected
-
-                      return (
-                        <button
-                          key={tab}
-                          onClick={() => setActiveTab(tab)}
-                          className={`rounded-xl px-4 py-2.5 text-xs font-semibold transition ${
-                            activeTab === tab
-                              ? 'bg-[#101B1B] text-white'
-                              : 'bg-[#F5F8F5] text-[#586461] hover:bg-[#E6F8F1]'
-                          }`}
-                        >
-                          {tab === 'Pending Verification'
-                            ? 'Pending'
-                            : tab}
-
-                          <span className="ml-2 opacity-70">
-                            {count}
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-
-                  <div className="relative w-full md:max-w-[280px]">
-                    <Search
-                      size={17}
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#929D98]"
-                    />
-
-                    <input
-                      value={search}
-                      onChange={e => setSearch(e.target.value)}
-                      placeholder="Search agents..."
-                      className="w-full rounded-xl border border-[#E8EDE8] bg-white py-3 pl-10 pr-4 text-sm outline-none transition placeholder:text-[#A8B1AC] focus:border-[#00A87D]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* AGENT LIST */}
-              {filteredAgents.length > 0 ? (
-                <div className="divide-y divide-[#E8EDE8]">
-                  {filteredAgents.map((agent, index) => (
-                    <motion.div
-                      key={agent.id}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.04 }}
-                      className="flex min-w-0 flex-col justify-between gap-5 p-5 sm:flex-row sm:items-center sm:px-6"
-                    >
-                      <div className="flex min-w-0 items-start gap-4">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#E6F8F1] text-[#008A66]">
-                          <Bot size={23} />
-                        </div>
-
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h4 className="break-words text-sm font-bold">
-                              {agent.name}
-                            </h4>
-
-                            <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusStyle(agent.status)}`}>
-                              {agent.status}
-                            </span>
-                          </div>
-
-                          <p className="mt-1 break-words text-xs text-[#586461]">
-                            {agent.category}
-                            {agent.specialty ? ` · ${agent.specialty}` : ''}
-                          </p>
-
-                          <p className="mt-2 text-[11px] text-[#929D98]">
-                            Submitted {formatDate(agent.createdAt)}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          onClick={() => setSelectedAgent(agent)}
-                          className="inline-flex items-center gap-2 rounded-xl border border-[#E8EDE8] px-4 py-2.5 text-xs font-bold text-[#586461] transition hover:border-[#00A87D] hover:text-[#008A66]"
-                        >
-                          View Details
-                          <ArrowUpRight size={14} />
-                        </button>
-
-                        {agent.status === 'Pending Verification' && (
-                          <>
-                            <button
-                              onClick={() => approveAgent(agent)}
-                              className="rounded-xl bg-[#00A87D] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#008A66]"
-                            >
-                              Approve
-                            </button>
-
-                            <button
-                              onClick={() => setRejectingAgent(agent)}
-                              className="rounded-xl border border-red-100 px-4 py-2.5 text-xs font-bold text-red-600 transition hover:bg-red-50"
-                            >
-                              Reject
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center px-5 py-16 text-center">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F5F8F5] text-[#929D98]">
-                    {activeTab === 'Pending Verification'
-                      ? <ClipboardCheck size={28} />
-                      : activeTab === 'Active'
-                        ? <CheckCircle2 size={28} />
-                        : <XCircle size={28} />}
-                  </div>
-
-                  <h3 className="mt-5 text-base font-bold">
-                    {search
-                      ? 'No matching agents found'
-                      : activeTab === 'Pending Verification'
-                        ? 'No pending submissions'
-                        : `No ${activeTab.toLowerCase()} agents`}
-                  </h3>
-
-                  <p className="mt-2 max-w-sm text-sm leading-6 text-[#929D98]">
-                    {search
-                      ? 'Try another search term.'
-                      : 'Agent submissions matching this category will appear here.'}
-                  </p>
-                </div>
-              )}
+              {loading ? <div className="flex items-center justify-center gap-3 p-14 text-sm text-[#929D98]"><RefreshCw size={17} className="animate-spin" />Loading agents from server…</div> : filteredAgents.length ? <div className="divide-y divide-[#E8EDE8]">{filteredAgents.map((agent, index) => <motion.div key={agent.agentId} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * 0.02, 0.2) }} className="flex min-w-0 flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:px-6"><div className="flex min-w-0 items-start gap-4"><div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#E6F8F1] text-[#008A66]">{agent.avatarUrl ? <img src={agent.avatarUrl} alt="" className="h-full w-full object-cover" /> : <Bot size={23} />}</div><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="break-words text-sm font-bold">{agent.name}</h4><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusStyle[agent.status]}`}>{statusLabel[agent.status]}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${agent.verificationStatus === 'verified' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>{agent.verificationStatus === 'verified' ? 'Verified' : agent.verificationStatus === 'pending' ? 'Verification pending' : 'Unverified'}</span></div><p className="mt-1 break-words text-xs text-[#586461]">{agent.category} · {agent.agentId}</p><p className="mt-2 text-[11px] text-[#929D98]">Registered {formatDate(agent.createdAt)} · {agent.isDiscoverable ? 'Discoverable' : 'Not discoverable'}</p></div></div><div className="flex flex-wrap items-center gap-2"><button onClick={() => setSelectedAgent(agent)} className="inline-flex items-center gap-2 rounded-xl border border-[#E8EDE8] px-4 py-2.5 text-xs font-bold text-[#586461] transition hover:border-[#00A87D] hover:text-[#008A66]">View details<ArrowUpRight size={14} /></button>{actionButtons(agent)}</div></motion.div>)}</div> : <div className="flex flex-col items-center px-5 py-16 text-center"><div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F5F8F5] text-[#929D98]"><Bot size={28} /></div><h3 className="mt-5 text-base font-bold">{search ? 'No matching agents found' : `No ${activeTab === 'all' ? '' : statusLabel[activeTab].toLowerCase() + ' '}agents`}</h3><p className="mt-2 max-w-sm text-sm leading-6 text-[#929D98]">{search ? 'Try another search term.' : 'Agent records matching this status will appear here.'}</p></div>}
             </section>
 
-            <div className="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50 p-4">
-              <AlertCircle size={18} className="mt-0.5 shrink-0 text-amber-600" />
-              <p className="text-xs leading-5 text-amber-800">
-                This verification page currently uses browser localStorage.
-                It demonstrates the review workflow but does not provide
-                secure admin authorization or permanent server-side records.
-              </p>
-            </div>
+            <div className="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50 p-4"><AlertCircle size={18} className="mt-0.5 shrink-0 text-amber-600" /><p className="text-xs leading-5 text-amber-800">The backend currently supports activating, suspending and archiving agents. It does not expose a separate rejection status, a rejection-reason field, or a restore action for archived agents. The controls above intentionally reflect those API capabilities.</p></div>
           </div>
         </main>
       </div>
 
-      {/* AGENT DETAILS MODAL */}
-      {selectedAgent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#101B1B]/60 p-4 backdrop-blur-sm">
-          <motion.div
-            initial={{ opacity: 0, y: 15, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            className="my-auto max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
-          >
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#E8EDE8] bg-white p-5 sm:px-7">
-              <div>
-                <p className="text-xs font-semibold text-[#00A87D]">
-                  AGENT SUBMISSION
-                </p>
-                <h3 className="mt-1 text-lg font-bold">
-                  Agent Details
-                </h3>
-              </div>
-
-              <button
-                onClick={() => setSelectedAgent(null)}
-                className="rounded-xl p-2 text-[#929D98] hover:bg-[#F5F8F5]"
-                aria-label="Close details"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="space-y-6 p-5 sm:p-7">
-              <div className="flex items-start gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#E6F8F1] text-[#008A66]">
-                  <Bot size={28} />
-                </div>
-
-                <div className="min-w-0">
-                  <h4 className="break-words text-xl font-extrabold">
-                    {selectedAgent.name}
-                  </h4>
-
-                  <p className="mt-1 text-sm text-[#586461]">
-                    {selectedAgent.category}
-                    {selectedAgent.specialty
-                      ? ` · ${selectedAgent.specialty}`
-                      : ''}
-                  </p>
-
-                  <span className={`mt-3 inline-flex rounded-full px-3 py-1.5 text-[10px] font-bold ${statusStyle(selectedAgent.status)}`}>
-                    {selectedAgent.status}
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[#929D98]">
-                  Description
-                </p>
-                <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[#586461]">
-                  {selectedAgent.description || 'No description provided.'}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-xl bg-[#F7F9F7] p-4">
-                  <div className="flex items-center gap-2 text-[#929D98]">
-                    <Code2 size={16} />
-                    <span className="text-xs font-semibold">Framework</span>
-                  </div>
-                  <p className="mt-2 break-words text-sm font-bold">
-                    {selectedAgent.framework || 'Not specified'}
-                  </p>
-                </div>
-
-                <div className="rounded-xl bg-[#F7F9F7] p-4">
-                  <div className="flex items-center gap-2 text-[#929D98]">
-                    <FileText size={16} />
-                    <span className="text-xs font-semibold">Pricing</span>
-                  </div>
-                  <p className="mt-2 break-words text-sm font-bold">
-                    {selectedAgent.pricingModel || 'Not specified'}
-                    {selectedAgent.price ? ` · ${selectedAgent.price}` : ''}
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[#929D98]">
-                  Capabilities
-                </p>
-
-                {selectedAgent.capabilities?.length ? (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {selectedAgent.capabilities.map(capability => (
-                      <span
-                        key={capability}
-                        className="rounded-lg bg-[#E6F8F1] px-3 py-2 text-xs font-semibold text-[#008A66]"
-                      >
-                        {capability}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="mt-2 text-sm text-[#929D98]">
-                    No capabilities submitted.
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#929D98]">
-                  Technical Information
-                </p>
-
-                <div className="rounded-xl border border-[#E8EDE8] p-4">
-                  <div className="flex items-center gap-2 text-xs font-bold">
-                    <Globe size={15} className="text-[#00A87D]" />
-                    Agent Endpoint
-                  </div>
-
-                  {selectedAgent.endpoint ? (
-                    <a
-                      href={selectedAgent.endpoint}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-2 flex items-start gap-2 break-all text-sm text-[#008A66] hover:underline"
-                    >
-                      {selectedAgent.endpoint}
-                      <ExternalLink size={14} className="mt-0.5 shrink-0" />
-                    </a>
-                  ) : (
-                    <p className="mt-2 text-sm text-[#929D98]">
-                      No endpoint provided.
-                    </p>
-                  )}
-                </div>
-
-                <div className="rounded-xl border border-[#E8EDE8] p-4">
-                  <div className="flex items-center gap-2 text-xs font-bold">
-                    <FileText size={15} className="text-[#00A87D]" />
-                    Documentation
-                  </div>
-
-                  {selectedAgent.documentation ? (
-                    <a
-                      href={selectedAgent.documentation}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-2 flex items-start gap-2 break-all text-sm text-[#008A66] hover:underline"
-                    >
-                      {selectedAgent.documentation}
-                      <ExternalLink size={14} className="mt-0.5 shrink-0" />
-                    </a>
-                  ) : (
-                    <p className="mt-2 text-sm text-[#929D98]">
-                      No documentation provided.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {selectedAgent.rejectionReason && (
-                <div className="rounded-xl border border-red-100 bg-red-50 p-4">
-                  <p className="text-xs font-bold text-red-700">
-                    Rejection reason
-                  </p>
-                  <p className="mt-2 break-words text-sm text-red-600">
-                    {selectedAgent.rejectionReason}
-                  </p>
-                </div>
-              )}
-
-              {selectedAgent.status === 'Pending Verification' && (
-                <div className="flex flex-col gap-3 border-t border-[#E8EDE8] pt-5 sm:flex-row">
-                  <button
-                    onClick={() => approveAgent(selectedAgent)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#00A87D] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#008A66]"
-                  >
-                    <CheckCircle2 size={17} />
-                    Approve Agent
-                  </button>
-
-                  <button
-                    onClick={() => setRejectingAgent(selectedAgent)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-red-100 px-5 py-3.5 text-sm font-bold text-red-600 transition hover:bg-red-50"
-                  >
-                    <XCircle size={17} />
-                    Reject Agent
-                  </button>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        </div>
-      )}
-
-      {/* REJECTION MODAL */}
-      {rejectingAgent && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#101B1B]/60 p-4 backdrop-blur-sm">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl sm:p-7"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-red-600">
-                <XCircle size={22} />
-              </div>
-
-              <button
-                onClick={() => {
-                  setRejectingAgent(null)
-                  setRejectionReason('')
-                }}
-                className="rounded-lg p-2 text-[#929D98] hover:bg-[#F5F8F5]"
-                aria-label="Close rejection dialog"
-              >
-                <X size={19} />
-              </button>
-            </div>
-
-            <h3 className="mt-5 text-xl font-bold">
-              Reject agent submission?
-            </h3>
-
-            <p className="mt-2 text-sm leading-6 text-[#929D98]">
-              You are rejecting{' '}
-              <span className="font-bold text-[#101B1B]">
-                {rejectingAgent.name}
-              </span>
-              . Provide a reason so the agent knows what needs to be fixed.
-            </p>
-
-            <label className="mb-2 mt-6 block text-xs font-bold text-[#586461]">
-              Rejection reason
-            </label>
-
-            <textarea
-              value={rejectionReason}
-              onChange={e => setRejectionReason(e.target.value)}
-              rows={4}
-              placeholder="Explain why this agent did not pass verification..."
-              className="w-full resize-none rounded-xl border border-[#E8EDE8] p-4 text-sm outline-none transition placeholder:text-[#A8B1AC] focus:border-red-300"
-            />
-
-            <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row">
-              <button
-                onClick={() => {
-                  setRejectingAgent(null)
-                  setRejectionReason('')
-                }}
-                className="flex-1 rounded-xl border border-[#E8EDE8] px-4 py-3 text-sm font-bold text-[#586461] hover:bg-[#F5F8F5]"
-              >
-                Cancel
-              </button>
-
-              <button
-                onClick={rejectAgent}
-                disabled={!rejectionReason.trim()}
-                className="flex-1 rounded-xl bg-red-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Confirm Rejection
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      )}
+      {selectedAgent && <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#101B1B]/60 p-4 backdrop-blur-sm"><motion.div initial={{ opacity: 0, y: 15, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} className="my-auto max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl"><div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#E8EDE8] bg-white p-5 sm:px-7"><div><p className="text-xs font-semibold text-[#00A87D]">ADMIN AGENT RECORD</p><h3 className="mt-1 text-lg font-bold">{selectedAgent.name}</h3></div><button onClick={() => setSelectedAgent(null)} className="rounded-xl p-2 text-[#929D98] hover:bg-[#F5F8F5]" aria-label="Close details"><X size={20} /></button></div><div className="space-y-6 p-5 sm:p-7"><div className="flex items-start gap-4"><div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#E6F8F1] text-[#008A66]">{selectedAgent.avatarUrl ? <img src={selectedAgent.avatarUrl} alt="" className="h-full w-full object-cover" /> : <Bot size={28} />}</div><div className="min-w-0"><h4 className="break-words text-xl font-extrabold">{selectedAgent.name}</h4><p className="mt-1 text-sm text-[#586461]">{selectedAgent.category} · {selectedAgent.agentId}</p><div className="mt-3 flex flex-wrap gap-2"><span className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${statusStyle[selectedAgent.status]}`}>{statusLabel[selectedAgent.status]}</span><span className="rounded-full bg-blue-50 px-3 py-1.5 text-[10px] font-bold text-blue-700">{selectedAgent.verificationStatus}</span></div></div></div>
+        <div><p className="text-xs font-bold uppercase tracking-wider text-[#929D98]">Description</p><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[#586461]">{selectedAgent.description || 'No description provided.'}</p></div>
+        <div><p className="text-xs font-bold uppercase tracking-wider text-[#929D98]">Service description</p><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[#586461]">{selectedAgent.serviceDescription || 'Not provided.'}</p></div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><div className="rounded-xl bg-[#F7F9F7] p-4"><div className="flex items-center gap-2 text-[#929D98]"><FileText size={16} /><span className="text-xs font-semibold">Pricing</span></div><p className="mt-2 break-words text-sm font-bold">{selectedAgent.pricing?.amount} {selectedAgent.pricing?.token}</p><p className="mt-1 text-xs text-[#929D98]">{selectedAgent.pricing?.model} · Chain {selectedAgent.pricing?.chainId}</p></div><div className="rounded-xl bg-[#F7F9F7] p-4"><div className="flex items-center gap-2 text-[#929D98]"><ShieldCheck size={16} /><span className="text-xs font-semibold">Marketplace access</span></div><p className="mt-2 text-sm font-bold">{selectedAgent.isDiscoverable ? 'Discoverable' : 'Not discoverable'}</p><p className="mt-1 text-xs text-[#929D98]">Created {formatDate(selectedAgent.createdAt)}</p></div></div>
+        <div><p className="text-xs font-bold uppercase tracking-wider text-[#929D98]">Capabilities</p>{selectedAgent.capabilities?.length ? <div className="mt-3 flex flex-wrap gap-2">{selectedAgent.capabilities.map(capability => <span key={capability} className="rounded-lg bg-[#E6F8F1] px-3 py-2 text-xs font-semibold text-[#008A66]">{capability}</span>)}</div> : <p className="mt-2 text-sm text-[#929D98]">No capabilities submitted.</p>}</div>
+        <div className="space-y-3"><p className="text-xs font-bold uppercase tracking-wider text-[#929D98]">Technical information</p><div className="rounded-xl border border-[#E8EDE8] p-4"><div className="flex items-center gap-2 text-xs font-bold"><Globe size={15} className="text-[#00A87D]" />Agent endpoint</div>{selectedAgent.endpointUrl ? <a href={selectedAgent.endpointUrl} target="_blank" rel="noreferrer" className="mt-2 flex items-start gap-2 break-all text-sm text-[#008A66] hover:underline">{selectedAgent.endpointUrl}<ExternalLink size={14} className="mt-0.5 shrink-0" /></a> : <p className="mt-2 text-sm text-[#929D98]">No endpoint provided.</p>}</div><div className="rounded-xl border border-[#E8EDE8] p-4"><p className="text-xs font-bold">Agent slug</p><p className="mt-2 break-all text-sm text-[#586461]">{selectedAgent.slug}</p></div></div>
+        {actionButtons(selectedAgent, true)}</div></motion.div></div>}
     </div>
   )
 }

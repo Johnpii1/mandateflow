@@ -1,58 +1,79 @@
-import type { RequestHandler } from 'express';
+import type { RequestHandler } from "express";
 import {
   changeAgentStatus,
   createAgent,
   getDiscoverableAgent,
   listOwnedAgents,
   updateAgent,
-} from './agent.service.js';
+} from "./agent.service.js";
 import {
   agentIdSchema,
   agentStatusSchema,
   createAgentSchema,
   paginationSchema,
   updateAgentSchema,
-} from './agent.validation.js';
+} from "./agent.validation.js";
 
-export const createAgentController: RequestHandler = async (request, response) => {
+export const createAgentController: RequestHandler = async (
+  request,
+  response,
+) => {
   const parsed = createAgentSchema.safeParse(request.body);
   if (!parsed.success) {
-    response.status(400).json({ error: 'Invalid request', details: parsed.error.issues });
+    response
+      .status(400)
+      .json({ error: "Invalid request", details: parsed.error.issues });
     return;
   }
 
-  const agent = await createAgent(response.locals.userId as string, parsed.data);
+  const agent = await createAgent(
+    response.locals.userId as string,
+    parsed.data,
+  );
   response.status(201).json({ agent });
 };
 
-export const listOwnedAgentsController: RequestHandler = async (request, response) => {
+export const listOwnedAgentsController: RequestHandler = async (
+  request,
+  response,
+) => {
   const parsed = paginationSchema.safeParse(request.query);
   if (!parsed.success) {
-    response.status(400).json({ error: 'Invalid query', details: parsed.error.issues });
+    response
+      .status(400)
+      .json({ error: "Invalid query", details: parsed.error.issues });
     return;
   }
 
-  response.json(await listOwnedAgents(
-    response.locals.userId as string,
-    parsed.data.page,
-    parsed.data.limit,
-  ));
+  response.json(
+    await listOwnedAgents(
+      response.locals.userId as string,
+      parsed.data.page,
+      parsed.data.limit,
+    ),
+  );
 };
 
-export const getDiscoverableAgentController: RequestHandler = async (request, response) => {
+export const getDiscoverableAgentController: RequestHandler = async (
+  request,
+  response,
+) => {
   const parsedId = agentIdSchema.safeParse(request.params.agentId);
   if (!parsedId.success) {
-    response.status(400).json({ error: 'Invalid agent ID' });
+    response.status(400).json({ error: "Invalid agent ID" });
     return;
   }
   response.json({ agent: await getDiscoverableAgent(parsedId.data) });
 };
 
-export const updateAgentController: RequestHandler = async (request, response) => {
+export const updateAgentController: RequestHandler = async (
+  request,
+  response,
+) => {
   const parsedId = agentIdSchema.safeParse(request.params.agentId);
   const parsedBody = updateAgentSchema.safeParse(request.body);
   if (!parsedId.success || !parsedBody.success) {
-    response.status(400).json({ error: 'Invalid request' });
+    response.status(400).json({ error: "Invalid request" });
     return;
   }
 
@@ -64,11 +85,14 @@ export const updateAgentController: RequestHandler = async (request, response) =
   response.json({ agent });
 };
 
-export const changeAgentStatusController: RequestHandler = async (request, response) => {
+export const changeAgentStatusController: RequestHandler = async (
+  request,
+  response,
+) => {
   const parsedId = agentIdSchema.safeParse(request.params.agentId);
   const parsedBody = agentStatusSchema.safeParse(request.body);
   if (!parsedId.success || !parsedBody.success) {
-    response.status(400).json({ error: 'Invalid request' });
+    response.status(400).json({ error: "Invalid request" });
     return;
   }
 

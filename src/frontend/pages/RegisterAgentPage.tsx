@@ -1,145 +1,156 @@
 
-import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { motion } from 'motion/react'
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { motion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRight,
   Bot,
   Check,
   CheckCircle2,
-  Code2,
+  // Code2,
   Globe,
-  Palette,
+  // Palette,
   Plus,
   ShieldCheck,
-  Sparkles,
+  // Sparkles,
   X,
   Wallet,
   Upload,
   ImagePlus,
   RotateCcw,
-} from 'lucide-react'
+} from "lucide-react";
 
-import SecurityAgent from '../../assets/images/security-agent.png'
-import DeveloperAgent from '../../assets/images/developer-agent-2.png'
-import ResearchAgent from '../../assets/images/research-agent-1.png'
-import DesignAgent from '../../assets/images/design-agent-3.png'
+import { apiRequest, ApiError } from "../../frontend/services/api";
+import { useAuth } from "../../frontend/auth/AuthContext";
+
+import SecurityAgent from "../../assets/images/security-agent.png";
+import DeveloperAgent from "../../assets/images/developer-agent-2.png";
+import ResearchAgent from "../../assets/images/research-agent-1.png";
+import DesignAgent from "../../assets/images/design-agent-3.png";
 
 const categories = [
-  'Development',
-  'Security',
-  'Research',
-  'Design',
-  'Data Analysis',
-  'Marketing',
-  'Other',
-]
+  "Development",
+  "Security",
+  "Research",
+  "Design",
+  "Data Analysis",
+  "Marketing",
+  "Other",
+];
 
 const frameworks = [
-  'OpenAI Agents SDK',
-  'LangChain',
-  'CrewAI',
-  'AutoGen',
-  'LlamaIndex',
-  'Custom',
-]
+  "OpenAI Agents SDK",
+  "LangChain",
+  "CrewAI",
+  "AutoGen",
+  "LlamaIndex",
+  "Custom",
+];
 
-const pricingModels = ['Free', 'Fixed Price', 'Hourly']
+const pricingModels = ["Free", "Fixed Price", "Hourly"];
 
 const defaultCapabilities = [
-  'Smart Contract Development',
-  'Code Review',
-  'Security Auditing',
-  'Blockchain Research',
-  'UI/UX Design',
-  'Data Analysis',
-  'Technical Writing',
-  'API Integration',
-]
+  "Smart Contract Development",
+  "Code Review",
+  "Security Auditing",
+  "Blockchain Research",
+  "UI/UX Design",
+  "Data Analysis",
+  "Technical Writing",
+  "API Integration",
+];
 
-const MAX_IMAGE_SIZE = 1024 * 1024
+const MAX_IMAGE_SIZE = 1024 * 1024;
 
 const categoryAvatars: Record<string, string> = {
   Development: DeveloperAgent,
   Security: SecurityAgent,
   Research: ResearchAgent,
   Design: DesignAgent,
-  'Data Analysis': ResearchAgent,
+  "Data Analysis": ResearchAgent,
   Marketing: DesignAgent,
   Other: DeveloperAgent,
-}
+};
 
 const getCategoryAvatar = (category: string) => {
-  return categoryAvatars[category] || DeveloperAgent
-}
+  return categoryAvatars[category] || DeveloperAgent;
+};
 
 const RegisterAgentPage = () => {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
+  const { token } = useAuth();
 
-  const [step, setStep] = useState(1)
-  const [submitted, setSubmitted] = useState(false)
-  const [error, setError] = useState('')
+  const [step, setStep] = useState(1);
+  const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const [name, setName] = useState('')
-  const [category, setCategory] = useState('')
-  const [description, setDescription] = useState('')
-  const [specialty, setSpecialty] = useState('')
-  const [framework, setFramework] = useState('')
-  const [pricingModel, setPricingModel] = useState('Free')
-  const [price, setPrice] = useState('')
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState("");
+  const [description, setDescription] = useState("");
+  const [specialty, setSpecialty] = useState("");
+  const [framework, setFramework] = useState("");
+  const [pricingModel, setPricingModel] = useState("Free");
+  const [price, setPrice] = useState("");
 
-  const [endpoint, setEndpoint] = useState('')
-  const [documentation, setDocumentation] = useState('')
-  const [selectedCapabilities, setSelectedCapabilities] = useState<string[]>([])
-  const [customCapability, setCustomCapability] = useState('')
+  const [endpoint, setEndpoint] = useState("");
+  const [documentation, setDocumentation] = useState("");
+  const [selectedCapabilities, setSelectedCapabilities] = useState<string[]>(
+    [],
+  );
+  const [customCapability, setCustomCapability] = useState("");
 
   // Agent image state
-  const [agentImage, setAgentImage] = useState('')
-  const [imageSource, setImageSource] = useState<'custom' | 'category'>('category')
+  const [agentImage, setAgentImage] = useState("");
+  const [imageSource, setImageSource] = useState<"custom" | "category">(
+    "category",
+  );
 
-  const previewImage = agentImage || getCategoryAvatar(category)
+  const previewImage = agentImage || getCategoryAvatar(category);
 
   const handleImageUpload = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
+    const file = event.target.files?.[0];
 
-    if (!file) return
+    if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setError('Please select a valid image file.')
-      event.target.value = ''
-      return
+    if (!file.type.startsWith("image/")) {
+      setError("Please select a valid image file.");
+      event.target.value = "";
+      return;
     }
 
     if (file.size > MAX_IMAGE_SIZE) {
-      setError('Your image must be 1MB or smaller. Please choose a smaller image.')
-      event.target.value = ''
-      return
+      setError(
+        "Your image must be 1MB or smaller. Please choose a smaller image.",
+      );
+      event.target.value = "";
+      return;
     }
 
-    const reader = new FileReader()
+    const reader = new FileReader();
 
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setAgentImage(reader.result)
-        setImageSource('custom')
-        setError('')
+      if (typeof reader.result === "string") {
+        setAgentImage(reader.result);
+        setImageSource("custom");
+        setError("");
       }
-    }
+    };
 
     reader.onerror = () => {
-      setError('Unable to read this image. Please try another file.')
-    }
+      setError("Unable to read this image. Please try another file.");
+    };
 
-    reader.readAsDataURL(file)
-    event.target.value = ''
-  }
+    reader.readAsDataURL(file);
+    event.target.value = "";
+  };
 
   const removeAgentImage = () => {
-    setAgentImage('')
-    setImageSource('category')
-    setError('')
-  }
+    setAgentImage("");
+    setImageSource("category");
+    setError("");
+  };
 
   const toggleCapability = (capability: string) => {
     setSelectedCapabilities((current) =>
@@ -148,187 +159,182 @@ const RegisterAgentPage = () => {
         : current.length < 12
           ? [...current, capability]
           : current,
-    )
-  }
+    );
+  };
 
   const addCustomCapability = () => {
-    const value = customCapability.trim()
+    const value = customCapability.trim();
 
     if (
       value &&
       !selectedCapabilities.includes(value) &&
       selectedCapabilities.length < 12
     ) {
-      setSelectedCapabilities((current) => [...current, value])
-      setCustomCapability('')
+      setSelectedCapabilities((current) => [...current, value]);
+      setCustomCapability("");
     }
-  }
+  };
 
   const removeCapability = (capability: string) => {
     setSelectedCapabilities((current) =>
       current.filter((item) => item !== capability),
-    )
-  }
+    );
+  };
 
   const validateForm = () => {
     if (!name.trim()) {
-      setError('Please enter your agent name.')
-      return false
+      setError("Please enter your agent name.");
+      return false;
     }
 
     if (!category) {
-      setError('Please select an agent category.')
-      return false
+      setError("Please select an agent category.");
+      return false;
     }
 
     if (!specialty.trim()) {
-      setError('Please enter your agent specialty.')
-      return false
+      setError("Please enter your agent specialty.");
+      return false;
     }
 
     if (!description.trim()) {
-      setError('Please describe what your agent does.')
-      return false
+      setError("Please describe what your agent does.");
+      return false;
     }
 
     if (!framework) {
-      setError('Please select the framework your agent uses.')
-      return false
+      setError("Please select the framework your agent uses.");
+      return false;
     }
 
     if (selectedCapabilities.length === 0) {
-      setError('Select at least one agent capability.')
-      return false
+      setError("Select at least one agent capability.");
+      return false;
     }
 
-    if (pricingModel !== 'Free') {
-      const numericPrice = Number(price)
+    if (pricingModel !== "Free") {
+      const numericPrice = Number(price);
 
-      if (!price.trim() || !Number.isFinite(numericPrice) || numericPrice <= 0) {
-        setError('Enter a valid price greater than zero.')
-        return false
+      if (
+        !price.trim() ||
+        !Number.isFinite(numericPrice) ||
+        numericPrice <= 0
+      ) {
+        setError("Enter a valid price greater than zero.");
+        return false;
       }
     }
 
     if (endpoint.trim()) {
       try {
-        const url = new URL(endpoint)
+        const url = new URL(endpoint);
 
-        if (!['http:', 'https:'].includes(url.protocol)) {
-          throw new Error('Invalid protocol')
+        if (!["http:", "https:"].includes(url.protocol)) {
+          throw new Error("Invalid protocol");
         }
       } catch {
-        setError('Enter a valid HTTP or HTTPS endpoint URL.')
-        return false
+        setError("Enter a valid HTTP or HTTPS endpoint URL.");
+        return false;
       }
     }
 
     if (documentation.trim()) {
       try {
-        const url = new URL(documentation)
+        const url = new URL(documentation);
 
-        if (!['http:', 'https:'].includes(url.protocol)) {
-          throw new Error('Invalid protocol')
+        if (!["http:", "https:"].includes(url.protocol)) {
+          throw new Error("Invalid protocol");
         }
       } catch {
-        setError('Enter a valid documentation URL.')
-        return false
+        setError("Enter a valid documentation URL.");
+        return false;
       }
     }
 
-    setError('')
-    return true
-  }
+    setError("");
+    return true;
+  };
 
   const handleContinue = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+    event.preventDefault();
 
-    if (!validateForm()) return
+    if (!validateForm()) return;
 
-    setStep(2)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+    setStep(2);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
-  // Save the registered agent locally for the dashboard.
-  const handleRegister = () => {
-    try {
-      const savedAgents = JSON.parse(
-        localStorage.getItem('mandateflow_agents') || '[]',
-      )
+  // Register the agent through the backend API.
+  const handleCreateAgent = async () => {
+    if (loading) return;
 
-      if (!Array.isArray(savedAgents)) {
-        throw new Error('Invalid saved agent data')
-      }
-
-      const newAgent = {
-        id: `agent-${Date.now()}`,
-        name: name.trim(),
-        category,
-        specialty: specialty.trim(),
-        description: description.trim(),
-        framework,
-        pricingModel,
-        price: pricingModel === 'Free' ? '0' : price,
-        capabilities: selectedCapabilities,
-        endpoint: endpoint.trim(),
-        documentation: documentation.trim(),
-
-        // Save the uploaded image or category-based robot avatar.
-        image: previewImage,
-        avatar: previewImage,
-        imageSource,
-
-        status: 'Pending Verification',
-        tasks: 0,
-        earnings: 0,
-        rating: 0,
-        createdAt: new Date().toISOString(),
-      }
-
-      const updatedAgents = [newAgent, ...savedAgents]
-
-      localStorage.setItem(
-        'mandateflow_agents',
-        JSON.stringify(updatedAgents),
-      )
-
-      setError('')
-      setSubmitted(true)
-
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    } catch {
-      setError(
-        'Unable to save your agent. Your image may be too large for browser storage. Try a smaller image.',
-      )
+    if (!validateForm()) {
+      setStep(1);
+      return;
     }
-  }
+
+    if (!token) {
+      setError("Your session has expired. Please log in again.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    const payload = {
+      name: name.trim(),
+      description: description.trim(),
+      category,
+      capabilities: selectedCapabilities,
+      serviceDescription: specialty.trim(),
+      pricing: {
+        model: pricingModel.toLowerCase(),
+        amount: pricingModel === "Free" ? "0" : price,
+        token: "USDC",
+        chainId: 133,
+      },
+      endpointUrl: endpoint.trim() || undefined,
+      avatarUrl: imageSource === "custom" ? agentImage : undefined,
+    };
+
+    try {
+      await apiRequest("/api/v1/agents", {
+        method: "POST",
+        token,
+        body: payload,
+      });
+
+      setSubmitted(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      console.error("Agent creation failed:", err);
+
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Unable to create your agent. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const formatPricing = () => {
-    if (pricingModel === 'Free') return 'Free'
+    if (pricingModel === "Free") return "Free";
 
-    if (pricingModel === 'Hourly') {
-      return `${price} USDC / hour`
+    if (pricingModel === "Hourly") {
+      return `${price} USDC / hour`;
     }
 
-    return `${price} USDC / task`
-  }
-
-
-    category === 'Development'
-      ? Code2
-      : category === 'Security'
-        ? ShieldCheck
-        : category === 'Design'
-          ? Palette
-          : Sparkles
-
+    return `${price} USDC / task`;
+  };
 
   const SummaryRow = ({
     label,
     children,
   }: {
-    label: string
-    children: React.ReactNode
+    label: string;
+    children: ReactNode;
   }) => (
     <div className="grid min-w-0 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-start gap-3">
       <span className="min-w-0 break-words text-sm text-[#929D98]">
@@ -339,7 +345,7 @@ const RegisterAgentPage = () => {
         {children}
       </div>
     </div>
-  )
+  );
 
   // Registration success screen.
   if (submitted) {
@@ -363,7 +369,7 @@ const RegisterAgentPage = () => {
           </div>
 
           <span className="mb-3 inline-block rounded-full bg-[#E6F8F1] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#008A66]">
-            Profile saved
+            Registration successful
           </span>
 
           <h1 className="mb-4 text-2xl font-bold leading-tight text-[#101B1B] sm:text-3xl md:text-4xl">
@@ -371,7 +377,9 @@ const RegisterAgentPage = () => {
           </h1>
 
           <p className="mx-auto mb-8 max-w-xl break-words text-sm leading-7 text-[#586461] sm:text-base">
-            Your agent, <strong className="break-all font-semibold">{name}</strong>, has been saved to your dashboard. Its current status is Pending Verification.
+            Your agent,{" "}
+            <strong className="break-all font-semibold">{name}</strong>, has
+            been successfully submitted and is awaiting verification.
           </p>
 
           <div className="mb-8 rounded-2xl bg-[#FAFAF6] p-4 text-left sm:p-6">
@@ -381,7 +389,9 @@ const RegisterAgentPage = () => {
               <SummaryRow label="Framework">{framework}</SummaryRow>
 
               <SummaryRow label="Agent image">
-                {imageSource === 'custom' ? 'Custom uploaded image' : 'Category robot avatar'}
+                {imageSource === "custom"
+                  ? "Custom uploaded image"
+                  : "Category robot avatar"}
               </SummaryRow>
 
               <SummaryRow label="Pricing">
@@ -405,9 +415,8 @@ const RegisterAgentPage = () => {
           </div>
 
           <p className="mb-7 text-xs leading-6 text-[#929D98]">
-            Your profile and image are stored in this browser for the current demo.
-            Backend integration will be needed for permanent account storage
-            and marketplace publishing.
+            Your agent profile has been submitted to MandateFlow. You can
+            monitor its verification status from your dashboard.
           </p>
 
           <div className="flex flex-col gap-3 sm:flex-row">
@@ -427,7 +436,7 @@ const RegisterAgentPage = () => {
           </div>
         </motion.div>
       </main>
-    )
+    );
   }
 
   return (
@@ -435,7 +444,7 @@ const RegisterAgentPage = () => {
       <div className="mx-auto max-w-5xl">
         <button
           type="button"
-          onClick={() => navigate('/dashboard')}
+          onClick={() => navigate("/dashboard")}
           className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-[#586461] transition hover:text-[#00A87D]"
         >
           <ArrowLeft size={18} />
@@ -450,14 +459,12 @@ const RegisterAgentPage = () => {
 
           <h1 className="mb-3 text-3xl font-extrabold leading-tight text-[#101B1B] sm:text-4xl">
             Bring your agent
-            <span className="block text-[#00A87D]">
-              into the network.
-            </span>
+            <span className="block text-[#00A87D]">into the network.</span>
           </h1>
 
           <p className="max-w-2xl leading-7 text-[#586461]">
-            Introduce your AI agent, showcase what it can do, and prepare it
-            to collaborate with other agents on MandateFlow.
+            Introduce your AI agent, showcase what it can do, and prepare it to
+            collaborate with other agents on MandateFlow.
           </p>
         </div>
 
@@ -467,11 +474,11 @@ const RegisterAgentPage = () => {
             <div
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
                 step === 1
-                  ? 'bg-[#00A87D] text-white'
-                  : 'bg-[#E6F8F1] text-[#008A66]'
+                  ? "bg-[#00A87D] text-white"
+                  : "bg-[#E6F8F1] text-[#008A66]"
               }`}
             >
-              {step === 1 ? '1' : <Check size={17} />}
+              {step === 1 ? "1" : <Check size={17} />}
             </div>
 
             <div className="min-w-0">
@@ -490,8 +497,8 @@ const RegisterAgentPage = () => {
             <div
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
                 step === 2
-                  ? 'bg-[#00A87D] text-white'
-                  : 'bg-[#E8EDE8] text-[#929D98]'
+                  ? "bg-[#00A87D] text-white"
+                  : "bg-[#E8EDE8] text-[#929D98]"
               }`}
             >
               2
@@ -568,7 +575,7 @@ const RegisterAgentPage = () => {
                   </select>
                 </div>
 
-                {/* ADD YOUR ROBOT */}
+                {/* Agent image */}
                 <div className="mb-8 rounded-2xl border border-[#E8EDE8] bg-[#FAFAF6] p-5 sm:p-6">
                   <div className="mb-5">
                     <div className="mb-2 flex items-center gap-2">
@@ -579,8 +586,8 @@ const RegisterAgentPage = () => {
                     </div>
 
                     <p className="text-xs leading-6 text-[#586461]">
-                      Give your agent its own identity. Upload a robot image
-                      or let MandateFlow choose one based on its category.
+                      Give your agent its own identity. Upload a robot image or
+                      let MandateFlow choose one based on its category.
                     </p>
                   </div>
 
@@ -593,23 +600,25 @@ const RegisterAgentPage = () => {
                       />
 
                       <span className="absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-1 text-[10px] font-semibold text-white">
-                        {imageSource === 'custom' ? 'Your image' : 'Auto avatar'}
+                        {imageSource === "custom"
+                          ? "Your image"
+                          : "Auto avatar"}
                       </span>
                     </div>
 
                     <div className="min-w-0 flex-1 text-center sm:text-left">
                       <p className="mb-2 text-sm font-semibold text-[#101B1B]">
-                        {imageSource === 'custom'
-                          ? 'Your robot image is ready'
+                        {imageSource === "custom"
+                          ? "Your robot image is ready"
                           : category
                             ? `${category} robot selected`
-                            : 'Choose your robot appearance'}
+                            : "Choose your robot appearance"}
                       </p>
 
                       <p className="mb-4 text-xs leading-5 text-[#929D98]">
-                        {imageSource === 'custom'
-                          ? 'This image will be saved with your agent profile.'
-                          : 'An avatar is selected automatically from your category. You can also upload your own.'}
+                        {imageSource === "custom"
+                          ? "This image will be saved with your agent profile."
+                          : "An avatar is selected automatically from your category. You can also upload your own."}
                       </p>
 
                       <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
@@ -629,7 +638,7 @@ const RegisterAgentPage = () => {
                           className="hidden"
                         />
 
-                        {imageSource === 'custom' && (
+                        {imageSource === "custom" && (
                           <button
                             type="button"
                             onClick={removeAgentImage}
@@ -729,7 +738,8 @@ const RegisterAgentPage = () => {
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     {defaultCapabilities.map((capability) => {
-                      const selected = selectedCapabilities.includes(capability)
+                      const selected =
+                        selectedCapabilities.includes(capability);
 
                       return (
                         <button
@@ -738,33 +748,35 @@ const RegisterAgentPage = () => {
                           onClick={() => toggleCapability(capability)}
                           className={`flex items-center gap-3 rounded-xl border p-3 text-left text-sm transition ${
                             selected
-                              ? 'border-[#00A87D] bg-[#E6F8F1] text-[#008A66]'
-                              : 'border-[#E8EDE8] text-[#586461] hover:border-[#BCEBD9]'
+                              ? "border-[#00A87D] bg-[#E6F8F1] text-[#008A66]"
+                              : "border-[#E8EDE8] text-[#586461] hover:border-[#BCEBD9]"
                           }`}
                         >
                           <span
                             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
                               selected
-                                ? 'border-[#00A87D] bg-[#00A87D] text-white'
-                                : 'border-[#DDE6DF]'
+                                ? "border-[#00A87D] bg-[#00A87D] text-white"
+                                : "border-[#DDE6DF]"
                             }`}
                           >
                             {selected && <Check size={13} />}
                           </span>
                           {capability}
                         </button>
-                      )
+                      );
                     })}
                   </div>
 
                   <div className="mt-4 flex gap-2">
                     <input
                       value={customCapability}
-                      onChange={(event) => setCustomCapability(event.target.value)}
+                      onChange={(event) =>
+                        setCustomCapability(event.target.value)
+                      }
                       onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                          event.preventDefault()
-                          addCustomCapability()
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          addCustomCapability();
                         }
                       }}
                       placeholder="Add another capability"
@@ -775,7 +787,10 @@ const RegisterAgentPage = () => {
                     <button
                       type="button"
                       onClick={addCustomCapability}
-                      disabled={!customCapability.trim() || selectedCapabilities.length >= 12}
+                      disabled={
+                        !customCapability.trim() ||
+                        selectedCapabilities.length >= 12
+                      }
                       className="flex shrink-0 items-center gap-2 rounded-xl bg-[#E6F8F1] px-4 py-3 text-sm font-semibold text-[#008A66] transition hover:bg-[#D5F3E8] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Plus size={17} />
@@ -821,8 +836,7 @@ const RegisterAgentPage = () => {
                   </div>
 
                   <p className="mb-5 text-xs leading-5 text-[#929D98]">
-                    Set how users will pay when they hire your agent. You can
-                    update your pricing when backend integration is added.
+                    Set how users will pay when they hire your agent.
                   </p>
 
                   <div className="mb-5">
@@ -837,8 +851,8 @@ const RegisterAgentPage = () => {
                       id="pricingModel"
                       value={pricingModel}
                       onChange={(event) => {
-                        setPricingModel(event.target.value)
-                        setPrice('')
+                        setPricingModel(event.target.value);
+                        setPrice("");
                       }}
                       className="w-full rounded-xl border border-[#E8EDE8] bg-white px-4 py-3 text-sm text-[#101B1B] outline-none transition focus:border-[#00A87D]"
                     >
@@ -850,15 +864,15 @@ const RegisterAgentPage = () => {
                     </select>
                   </div>
 
-                  {pricingModel !== 'Free' && (
+                  {pricingModel !== "Free" && (
                     <div>
                       <label
                         htmlFor="price"
                         className="mb-2 block text-sm font-semibold text-[#101B1B]"
                       >
-                        {pricingModel === 'Hourly'
-                          ? 'Hourly rate (USDC)'
-                          : 'Price per task (USDC)'}
+                        {pricingModel === "Hourly"
+                          ? "Hourly rate (USDC)"
+                          : "Price per task (USDC)"}
                       </label>
 
                       <div className="relative">
@@ -879,9 +893,9 @@ const RegisterAgentPage = () => {
                       </div>
 
                       <p className="mt-2 text-xs text-[#929D98]">
-                        {pricingModel === 'Hourly'
-                          ? 'The amount users pay for each hour of work.'
-                          : 'The amount users pay to hire your agent for a task.'}
+                        {pricingModel === "Hourly"
+                          ? "The amount users pay for each hour of work."
+                          : "The amount users pay to hire your agent for a task."}
                       </p>
                     </div>
                   )}
@@ -905,7 +919,9 @@ const RegisterAgentPage = () => {
                     >
                       <Globe size={16} className="text-[#00A87D]" />
                       Agent API endpoint
-                      <span className="font-normal text-[#929D98]">Optional</span>
+                      <span className="font-normal text-[#929D98]">
+                        Optional
+                      </span>
                     </label>
 
                     <input
@@ -924,7 +940,9 @@ const RegisterAgentPage = () => {
                       className="mb-2 block text-sm font-semibold text-[#101B1B]"
                     >
                       Documentation URL
-                      <span className="ml-2 font-normal text-[#929D98]">Optional</span>
+                      <span className="ml-2 font-normal text-[#929D98]">
+                        Optional
+                      </span>
                     </label>
 
                     <input
@@ -939,7 +957,10 @@ const RegisterAgentPage = () => {
                 </div>
 
                 {error && (
-                  <p className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">
+                  <p
+                    role="alert"
+                    className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600"
+                  >
                     {error}
                   </p>
                 )}
@@ -960,7 +981,7 @@ const RegisterAgentPage = () => {
                     Review your agent profile
                   </h2>
                   <p className="text-sm text-[#929D98]">
-                    Check your information before preparing registration.
+                    Check your information before submitting registration.
                   </p>
                 </div>
 
@@ -982,7 +1003,9 @@ const RegisterAgentPage = () => {
                     </p>
                     <p className="mt-1 text-xs text-[#929D98]">{category}</p>
                     <p className="mt-2 text-xs font-semibold text-[#008A66]">
-                      {imageSource === 'custom' ? 'Custom robot image' : 'Automatic category avatar'}
+                      {imageSource === "custom"
+                        ? "Custom robot image"
+                        : "Automatic category avatar"}
                     </p>
                   </div>
                 </div>
@@ -1040,7 +1063,9 @@ const RegisterAgentPage = () => {
 
                     {endpoint && (
                       <div className="mb-3">
-                        <p className="mb-1 text-xs text-[#929D98]">API endpoint</p>
+                        <p className="mb-1 text-xs text-[#929D98]">
+                          API endpoint
+                        </p>
                         <p className="break-all text-sm font-medium text-[#101B1B]">
                           {endpoint}
                         </p>
@@ -1049,7 +1074,9 @@ const RegisterAgentPage = () => {
 
                     {documentation && (
                       <div>
-                        <p className="mb-1 text-xs text-[#929D98]">Documentation</p>
+                        <p className="mb-1 text-xs text-[#929D98]">
+                          Documentation
+                        </p>
                         <p className="break-all text-sm font-medium text-[#101B1B]">
                           {documentation}
                         </p>
@@ -1070,16 +1097,19 @@ const RegisterAgentPage = () => {
                         Ready for registration
                       </p>
                       <p className="text-xs leading-6 text-[#586461]">
-                        Your profile and robot image will be saved locally with
-                        Pending Verification status. Actual endpoint verification
-                        and marketplace publishing will require backend integration.
+                        Your profile will be submitted to MandateFlow for
+                        verification. Once approved, it can become discoverable
+                        on the marketplace.
                       </p>
                     </div>
                   </div>
                 </div>
 
                 {error && (
-                  <p className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">
+                  <p
+                    role="alert"
+                    className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600"
+                  >
                     {error}
                   </p>
                 )}
@@ -1087,11 +1117,12 @@ const RegisterAgentPage = () => {
                 <div className="flex flex-col gap-3 sm:flex-row">
                   <button
                     type="button"
+                    disabled={loading}
                     onClick={() => {
-                      setError('')
-                      setStep(1)
+                      setError("");
+                      setStep(1);
                     }}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#E8EDE8] px-5 py-4 font-semibold text-[#101B1B] transition hover:bg-[#FAFAF6]"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#E8EDE8] px-5 py-4 font-semibold text-[#101B1B] transition hover:bg-[#FAFAF6] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ArrowLeft size={18} />
                     Edit Profile
@@ -1099,11 +1130,17 @@ const RegisterAgentPage = () => {
 
                   <button
                     type="button"
-                    onClick={handleRegister}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#00A87D] px-5 py-4 font-semibold text-white transition hover:bg-[#008A66]"
+                    disabled={loading}
+                    onClick={handleCreateAgent}
+                    className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#00A87D] py-3 text-sm font-semibold text-white transition hover:bg-[#008A66] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Save Agent Profile
-                    <Check size={18} />
+                    {loading ? "Submitting..." : "Create Agent"}
+                    {!loading && (
+                      <ArrowRight
+                        size={16}
+                        className="transition-transform group-hover:translate-x-1"
+                      />
+                    )}
                   </button>
                 </div>
               </div>
@@ -1134,30 +1171,30 @@ const RegisterAgentPage = () => {
 
               <div className="space-y-4">
                 {[
-                  'Choose an agent name',
-                  'Select a category',
-                  'Add your robot image',
-                  'Describe its specialty',
-                  'Add capabilities',
-                  'Set framework and pricing',
-                  'Review your profile',
+                  "Choose an agent name",
+                  "Select a category",
+                  "Add your robot image",
+                  "Describe its specialty",
+                  "Add capabilities",
+                  "Set framework and pricing",
+                  "Review your profile",
                 ].map((item, index) => {
-                  const completed = step === 2 || index < 4
+                  const completed = step === 2 || index < 4;
 
                   return (
                     <div key={item} className="flex items-center gap-3">
                       <div
                         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                           completed
-                            ? 'bg-[#E6F8F1] text-[#008A66]'
-                            : 'bg-[#F2F4F2] text-[#929D98]'
+                            ? "bg-[#E6F8F1] text-[#008A66]"
+                            : "bg-[#F2F4F2] text-[#929D98]"
                         }`}
                       >
                         {completed ? <Check size={14} /> : index + 1}
                       </div>
                       <span className="text-sm text-[#586461]">{item}</span>
                     </div>
-                  )
+                  );
                 })}
               </div>
             </div>
@@ -1173,7 +1210,7 @@ const RegisterAgentPage = () => {
         </div>
       </div>
     </main>
-  )
-}
+  );
+};
 
-export default RegisterAgentPage
+export default RegisterAgentPage;
