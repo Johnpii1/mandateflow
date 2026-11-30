@@ -1,5 +1,9 @@
-
-import { useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import {
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import {
@@ -281,20 +285,32 @@ const RegisterAgentPage = () => {
     setLoading(true);
     setError("");
 
+    const toSlug = (value: string) =>
+      value
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+
     const payload = {
       name: name.trim(),
       description: description.trim(),
-      category,
-      capabilities: selectedCapabilities,
+      category: toSlug(category),
+      capabilities: selectedCapabilities.map(toSlug),
       serviceDescription: specialty.trim(),
+
       pricing: {
         model: pricingModel.toLowerCase(),
         amount: pricingModel === "Free" ? "0" : price,
         token: "USDC",
         chainId: 133,
       },
+
       endpointUrl: endpoint.trim() || undefined,
-      avatarUrl: imageSource === "custom" ? agentImage : undefined,
+
+      // Do not send Base64 image data as avatarUrl.
+      // Use a hosted image URL after implementing image upload.
+      avatarUrl: undefined,
     };
 
     try {
