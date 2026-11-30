@@ -1226,7 +1226,7 @@ const AgentDashboardPage = () => {
     <div className="min-h-screen min-w-0 max-w-full overflow-x-hidden bg-[#FAFAF6] [overflow-wrap:anywhere]">
       {/* DESKTOP SIDEBAR */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[260px] flex-col overflow-y-auto border-r border-[#E8EDE8] bg-white p-6 lg:flex">
-        <Link to="/" className="mb-12 flex min-w-0 items-center gap-3">
+        <Link to="/dashboard" className="mb-12 flex min-w-0 items-center gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#00A87D] text-white">
             <Bot size={24} />
           </div>
