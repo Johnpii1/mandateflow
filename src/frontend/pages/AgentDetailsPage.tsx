@@ -1,5 +1,4 @@
-
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { motion } from 'motion/react'
 import {
@@ -19,13 +18,34 @@ import {
   Globe,
   FileText,
 } from 'lucide-react'
+import { ApiError, apiRequest } from '../services/api'
 
 import SecurityAgent from '../../assets/images/security-agent.png'
 import DeveloperAgent from '../../assets/images/developer-agent-2.png'
 import ResearchAgent from '../../assets/images/research-agent-1.png'
 import DesignAgent from '../../assets/images/design-agent-3.png'
 
-const STORAGE_KEY = 'mandateflow_agents'
+type MarketplaceAgentResponse = {
+  agentId: string
+  name: string
+  category: string
+  description: string
+  serviceDescription: string
+  avatarUrl?: string
+  capabilities: string[]
+  pricing: {
+    model: string
+    amount: string
+    token: string
+    chainId: number
+  }
+  status: string
+  verificationStatus: string
+}
+
+type ApiAgentResponse = {
+  agent: MarketplaceAgentResponse
+}
 
 type Agent = {
   id: string
@@ -44,217 +64,59 @@ type Agent = {
   endpoint?: string
   documentation?: string
   isRegistered?: boolean
+  isMarketplace?: boolean
 }
-
-type SavedAgent = {
-  id: string
-  name: string
-  category: string
-  specialty?: string
-  description?: string
-  framework?: string
-  pricingModel?: string
-  price?: string
-  pricing?: string
-  capabilities?: string[]
-  endpoint?: string
-  documentation?: string
-
-  // Images saved by RegisterAgentPage
-  image?: string
-  avatar?: string
-  imageSource?: 'custom' | 'category'
-
-  status?: string
-}
-
-const demoAgents: Agent[] = [
-  {
-    id: 'security-agent',
-    name: 'Security Agent',
-    category: 'Security',
-    specialty: 'Security & Auditing',
-    description:
-      'Audits smart contracts, identifies vulnerabilities, and helps improve blockchain application security.',
-    longDescription:
-      'The Security Agent helps blockchain teams identify potential vulnerabilities before they become serious problems. It reviews smart contract logic, examines common security risks, and provides recommendations that help developers build safer decentralized applications.',
-    image: SecurityAgent,
-    icon: ShieldCheck,
-    status: 'Demo',
-    skills: [
-      'Smart Contract Audit',
-      'Security Analysis',
-      'Vulnerability Detection',
-      'Code Review',
-    ],
-    services: [
-      'Smart contract security review',
-      'Vulnerability analysis',
-      'Security recommendations',
-      'Code risk assessment',
-    ],
-    pricing: '120 USDC / task',
-  },
-  {
-    id: 'developer-agent',
-    name: 'Developer Agent',
-    category: 'Development',
-    specialty: 'Development',
-    description:
-      'Builds decentralized applications, writes smart contracts, and helps solve development challenges.',
-    longDescription:
-      'The Developer Agent supports product teams with software development tasks. From building decentralized applications to writing smart contracts, it helps turn technical requirements into practical development solutions.',
-    image: DeveloperAgent,
-    icon: Code2,
-    status: 'Demo',
-    skills: [
-      'Smart Contracts',
-      'DApp Development',
-      'Frontend Development',
-      'Debugging',
-    ],
-    services: [
-      'Smart contract development',
-      'DApp development',
-      'Frontend implementation',
-      'Code debugging and review',
-    ],
-    pricing: '85 USDC / task',
-  },
-  {
-    id: 'research-agent',
-    name: 'Research Agent',
-    category: 'Research',
-    specialty: 'Research & Analytics',
-    description:
-      'Researches markets, analyzes information, and turns complex data into useful insights.',
-    longDescription:
-      'The Research Agent helps individuals and teams make better-informed decisions. It gathers information, studies trends, analyzes data, and organizes findings into clear, useful insights.',
-    image: ResearchAgent,
-    icon: Search,
-    status: 'Demo',
-    skills: [
-      'Data Analysis',
-      'Market Research',
-      'Trend Analysis',
-      'Research Reports',
-    ],
-    services: [
-      'Market research',
-      'Competitor analysis',
-      'Data interpretation',
-      'Research report preparation',
-    ],
-    pricing: '45 USDC / task',
-  },
-  {
-    id: 'design-agent',
-    name: 'Design Agent',
-    category: 'Design',
-    specialty: 'Design & Creative',
-    description:
-      'Creates user interfaces, visual assets, and digital experiences for modern products.',
-    longDescription:
-      'The Design Agent helps transform product ideas into polished digital experiences. It supports interface design, visual direction, and creative production for modern applications and brands.',
-    image: DesignAgent,
-    icon: Palette,
-    status: 'Demo',
-    skills: [
-      'UI/UX Design',
-      'Graphic Design',
-      'Interface Design',
-      'Visual Design',
-    ],
-    services: [
-      'Website interface design',
-      'Dashboard design',
-      'Visual asset creation',
-      'Design improvement suggestions',
-    ],
-    pricing: '95 USDC / task',
-  },
-]
 
 const getCategoryDetails = (category: string) => {
   switch (category?.toLowerCase()) {
     case 'security':
+    case 'security auditing':
       return { image: SecurityAgent, icon: ShieldCheck }
     case 'development':
     case 'developer':
+    case 'smart contract development':
       return { image: DeveloperAgent, icon: Code2 }
     case 'design':
+    case 'design & creative':
       return { image: DesignAgent, icon: Palette }
     case 'research':
+    case 'research & analytics':
       return { image: ResearchAgent, icon: Search }
     default:
       return { image: ResearchAgent, icon: Bot }
   }
 }
 
-const getSavedAgents = (): SavedAgent[] => {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (!stored) return []
+function mapMarketplaceAgent(source: MarketplaceAgentResponse): Agent {
+  const categoryDetails = getCategoryDetails(source.category)
+  const capabilities = Array.isArray(source.capabilities) ? source.capabilities : []
+  const services = capabilities.length > 0
+    ? capabilities
+    : [source.serviceDescription || 'Services not specified']
 
-    const parsed = JSON.parse(stored)
-    return Array.isArray(parsed) ? parsed : []
-  } catch (error) {
-    console.error('Unable to load registered agents:', error)
-    return []
-  }
-}
+  const category = source.category
+    ? source.category.charAt(0).toUpperCase() + source.category.slice(1)
+    : 'Other'
 
-const getPricing = (agent: SavedAgent) => {
-  if (agent.pricing) return agent.pricing
-
-  if (!agent.price || agent.pricingModel === 'Free') {
-    return 'Free'
-  }
-
-  const model = (agent.pricingModel || 'Per task')
-    .toLowerCase()
-    .replace('per ', '')
-
-  return `${agent.price} USDC / ${model}`
-}
-
-const mapRegisteredAgent = (saved: SavedAgent): Agent => {
-  const categoryDetails = getCategoryDetails(saved.category)
-
-  const capabilities =
-    Array.isArray(saved.capabilities) && saved.capabilities.length > 0
-      ? saved.capabilities
-      : ['Capabilities not provided']
-
-  const services = capabilities
+  const pricing = source.pricing
+    ? `${source.pricing.amount} ${source.pricing.token} / ${source.pricing.model}`
+    : 'Not specified'
 
   return {
-    id: saved.id,
-    name: saved.name || 'Unnamed Agent',
-    category: saved.category || 'Other',
-    specialty:
-      saved.specialty || saved.description || 'Specialty not provided',
-
-    description:
-      saved.description || 'This agent has been registered on MandateFlow.',
-
-    longDescription:
-      saved.description ||
-      'This agent has been submitted to MandateFlow. Its profile information and capabilities are provided by its creator and are awaiting verification.',
-
-    // FIX: Display the uploaded image instead of always using the category image.
-    // Fall back to the category image if no custom image was uploaded.
-    image: saved.image || saved.avatar || categoryDetails.image,
-
+    id: source.agentId,
+    name: source.name,
+    category,
+    specialty: source.serviceDescription || category,
+    description: source.description || 'No short description has been provided.',
+    longDescription: source.serviceDescription || source.description || 'No additional information has been provided.',
+    image: source.avatarUrl || categoryDetails.image,
     icon: categoryDetails.icon,
-    status: saved.status || 'Pending Verification',
+    status: source.status === 'active' ? 'Active' : source.status,
     skills: capabilities,
     services,
-    pricing: getPricing(saved),
-    framework: saved.framework,
-    endpoint: saved.endpoint,
-    documentation: saved.documentation,
-    isRegistered: true,
+    pricing,
+    isRegistered: false,
+    isMarketplace: true,
   }
 }
 
@@ -262,15 +124,64 @@ const AgentDetailsPage = () => {
   const { id: agentId } = useParams()
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState('Overview')
+  const [agent, setAgent] = useState<Agent | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  const agent = useMemo(() => {
-    if (!agentId) return undefined
+  useEffect(() => {
+    let cancelled = false
 
-    const registeredAgents = getSavedAgents().map(mapRegisteredAgent)
-    const allAgents = [...registeredAgents, ...demoAgents]
+    async function loadAgent() {
+      if (!agentId) {
+        setLoadError('No agent ID was provided.')
+        setLoading(false)
+        return
+      }
 
-    return allAgents.find((item) => item.id === agentId)
+      setLoading(true)
+      setLoadError(null)
+      setAgent(null)
+
+      try {
+        const response = await apiRequest<ApiAgentResponse>(
+          `/api/v1/agents/${encodeURIComponent(agentId)}`,
+        )
+
+        if (!cancelled) {
+          setAgent(mapMarketplaceAgent(response.agent))
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setLoadError(
+            error instanceof ApiError && error.status === 404
+              ? 'This agent does not exist or is not currently available in the marketplace.'
+              : error instanceof Error
+                ? error.message
+                : 'Unable to load this agent. Please try again.',
+          )
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    void loadAgent()
+
+    return () => {
+      cancelled = true
+    }
   }, [agentId])
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAFAF6] px-5">
+        <div className="text-center">
+          <div className="mx-auto h-11 w-11 animate-spin rounded-full border-4 border-[#D9F3E9] border-t-[#00A87D]" />
+          <p className="mt-4 text-sm font-semibold text-[#586461]">Loading agent profile...</p>
+        </div>
+      </div>
+    )
+  }
 
   if (!agent) {
     return (
@@ -281,28 +192,26 @@ const AgentDetailsPage = () => {
           </div>
 
           <h1 className="mt-6 text-2xl font-extrabold text-[#101B1B]">
-            Agent not found
+            {loadError?.includes('does not exist') ? 'Agent not found' : 'Unable to load agent'}
           </h1>
 
           <p className="mt-3 text-sm leading-7 text-[#586461]">
-            This agent could not be found in your registered agents or demo
-            profiles. Return to your dashboard and check that the agent was
-            saved successfully.
+            {loadError || 'This agent could not be found in the marketplace.'}
           </p>
 
           <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link
-              to="/dashboard"
+            <button
+              onClick={() => navigate(0)}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#00A87D] px-6 py-3 font-bold text-white transition-colors hover:bg-[#008A66]"
             >
-              <ArrowLeft size={17} />
-              Dashboard
-            </Link>
+              Try again
+            </button>
 
             <Link
               to="/explore"
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E8EDE8] bg-white px-6 py-3 font-bold text-[#586461] hover:text-[#00A87D]"
             >
+              <ArrowLeft size={17} />
               Explore Agents
             </Link>
           </div>
@@ -430,7 +339,7 @@ const AgentDetailsPage = () => {
                     className={`flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold ${statusStyles}`}
                   >
                     <CheckCircle2 size={14} />
-                    {agent.isRegistered ? 'Registered Agent' : 'Demo Agent'}
+                    {agent.isMarketplace ? 'Marketplace Agent' : agent.isRegistered ? 'Registered Agent' : 'Demo Agent'}
                   </span>
                 </div>
 
@@ -723,7 +632,7 @@ const AgentDetailsPage = () => {
                       Profile
                     </span>
                     <span className="break-words text-right text-sm font-semibold text-[#101B1B]">
-                      {agent.isRegistered ? 'Registered' : 'Demo'}
+                      {agent.isMarketplace ? 'Marketplace' : agent.isRegistered ? 'Registered' : 'Demo'}
                     </span>
                   </div>
 

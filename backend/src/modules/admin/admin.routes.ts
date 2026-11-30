@@ -45,6 +45,7 @@ adminRouter.get('/agents', authenticate, requireAdmin, async (req, res) => {
 
 /**
  * PATCH /agents/:agentId/status - Admin can change an agent's status regardless of owner.
+ * Setting status to 'active' approves the agent, verifies it, and makes it discoverable.
  * Body: { status: 'active' | 'suspended' | 'archived' }
  */
 const allowedTransitions: Record<string, string[]> = {
@@ -57,34 +58,58 @@ const allowedTransitions: Record<string, string[]> = {
 adminRouter.patch('/agents/:agentId/status', authenticate, requireAdmin, async (req, res) => {
   const { agentId } = req.params;
   const { status: nextStatus } = req.body as { status?: string };
+
   if (!nextStatus) {
     return res.status(400).json({ error: 'Missing status in request body' });
   }
   if (!['active', 'suspended', 'archived'].includes(nextStatus)) {
     return res.status(400).json({ error: 'Invalid status value' });
   }
+
   try {
     const existing = await Agent.findOne({ agentId });
     if (!existing) {
       return res.status(404).json({ error: 'Agent not found' });
     }
+
     if (!allowedTransitions[existing.status]?.includes(nextStatus)) {
-      return res.status(409).json({ error: `Cannot change agent status from ${existing.status} to ${nextStatus}` });
+      return res.status(409).json({
+        error: `Cannot change agent status from ${existing.status} to ${nextStatus}`,
+      });
     }
+
+    const setFields: {
+      status: 'active' | 'suspended' | 'archived';
+      isDiscoverable: boolean;
+      verificationStatus?: 'verified';
+    } = {
+      status: nextStatus as 'active' | 'suspended' | 'archived',
+      isDiscoverable: nextStatus === 'active',
+    };
+
+    // Approval is represented by activating the agent.
+    // Do not downgrade verification when an already-approved agent is suspended/archived.
+    if (nextStatus === 'active') {
+      setFields.verificationStatus = 'verified';
+    }
+
     const updated = await Agent.findOneAndUpdate(
       { agentId, status: existing.status },
-      { $set: { status: nextStatus as any, isDiscoverable: nextStatus === 'active' } },
+      { $set: setFields },
       { new: true, runValidators: true },
     );
+
     if (!updated) {
-      return res.status(409).json({ error: 'Agent status changed concurrently; reload and retry' });
+      return res.status(409).json({
+        error: 'Agent status changed concurrently; reload and retry',
+      });
     }
-    res.json(updated);
+
+    return res.json(updated);
   } catch (err) {
     console.error('Admin agent status update error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 });
 
 export default adminRouter;
-
