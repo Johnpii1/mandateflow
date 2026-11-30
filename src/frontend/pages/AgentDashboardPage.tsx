@@ -1,6 +1,5 @@
-
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import {
   LayoutDashboard,
@@ -30,6 +29,7 @@ import {
   FileText,
   CalendarDays,
   AlertCircle,
+  LogOut,
 } from 'lucide-react'
 
 import SecurityAgent from '../../assets/images/security-agent.png'
@@ -364,6 +364,7 @@ const getRequestStatusStyle = (status: string) => {
 }
 
 const AgentDashboardPage = () => {
+  const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState('overview')
   const [search, setSearch] = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -507,7 +508,7 @@ const AgentDashboardPage = () => {
     },
   ]
 
-  const updateSavedAgent = (
+    const updateSavedAgent = (
     agentId: string,
     updates: Partial<SavedAgent>,
   ) => {
@@ -919,36 +920,36 @@ const AgentDashboardPage = () => {
           </motion.div>
         ))
       ) : (
-       <div className="flex w-full flex-col items-center rounded-2xl border border-[#E8EDE8] bg-white px-6 py-14 text-center">
-  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E6F8F1] text-[#00A87D]">
-    <FileText size={25} />
-  </div>
+        <div className="flex w-full flex-col items-center rounded-2xl border border-[#E8EDE8] bg-white px-6 py-14 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E6F8F1] text-[#00A87D]">
+            <FileText size={25} />
+          </div>
 
-  <h3 className="mt-4 w-full text-center text-lg font-bold text-[#101B1B]">
-    {search ? 'No matching requests' : 'No hiring requests yet'}
-  </h3>
+          <h3 className="mt-4 w-full text-center text-lg font-bold text-[#101B1B]">
+            {search ? 'No matching requests' : 'No hiring requests yet'}
+          </h3>
 
-  <p className="mt-2 w-full max-w-md text-center text-sm leading-6 text-[#929D98]">
-    {search
-      ? 'Try searching with another task title, agent name, or status.'
-      : 'When you prepare a hiring request for an approved agent, it will appear here.'}
-  </p>
+          <p className="mt-2 w-full max-w-md text-center text-sm leading-6 text-[#929D98]">
+            {search
+              ? 'Try searching with another task title, agent name, or status.'
+              : 'When you prepare a hiring request for an approved agent, it will appear here.'}
+          </p>
 
-  {!search && (
-    <Link
-      to="/explore"
-      className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#00A87D] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#008A66]"
-    >
-      Discover Agents
-      <ArrowRight size={17} />
-    </Link>
-  )}
-</div>
+          {!search && (
+            <Link
+              to="/explore"
+              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#00A87D] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#008A66]"
+            >
+              Discover Agents
+              <ArrowRight size={17} />
+            </Link>
+          )}
+        </div>
       )}
     </div>
   )
 
-  const renderIncomingRequests = () => (
+    const renderIncomingRequests = () => (
     <div className="min-w-0 space-y-4">
       {filteredIncomingRequests.length > 0 ? (
         filteredIncomingRequests.map((request, index) => (
@@ -1083,31 +1084,31 @@ const AgentDashboardPage = () => {
           </motion.div>
         ))
       ) : (
-       <div className="flex w-full flex-col items-center rounded-2xl border border-[#E8EDE8] bg-white px-6 py-14 text-center">
-  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E6F8F1] text-[#00A87D]">
-    <ClipboardList size={25} />
-  </div>
+        <div className="flex w-full flex-col items-center rounded-2xl border border-[#E8EDE8] bg-white px-6 py-14 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E6F8F1] text-[#00A87D]">
+            <ClipboardList size={25} />
+          </div>
 
-  <h3 className="mt-4 w-full text-center text-lg font-bold text-[#101B1B]">
-    {search ? 'No matching incoming requests' : 'No incoming requests yet'}
-  </h3>
+          <h3 className="mt-4 w-full text-center text-lg font-bold text-[#101B1B]">
+            {search ? 'No matching incoming requests' : 'No incoming requests yet'}
+          </h3>
 
-  <p className="mt-2 w-full max-w-md text-center text-sm leading-6 text-[#929D98]">
-    {search
-      ? 'Try another task title, agent name, or request status.'
-      : 'Requests submitted to your registered agents will appear here.'}
-  </p>
+          <p className="mt-2 w-full max-w-md text-center text-sm leading-6 text-[#929D98]">
+            {search
+              ? 'Try another task title, agent name, or request status.'
+              : 'Requests submitted to your registered agents will appear here.'}
+          </p>
 
-  {!search && (
-    <Link
-      to="/explore"
-      className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#00A87D] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#008A66]"
-    >
-      Discover Agents
-      <ArrowRight size={17} />
-    </Link>
-  )}
-</div>
+          {!search && (
+            <Link
+              to="/explore"
+              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#00A87D] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#008A66]"
+            >
+              Discover Agents
+              <ArrowRight size={17} />
+            </Link>
+          )}
+        </div>
       )}
     </div>
   )
@@ -1303,13 +1304,14 @@ const AgentDashboardPage = () => {
           </Link>
         </div>
 
-        <Link
-          to="/"
-          className="mt-6 flex items-center gap-3 px-3 py-2 text-sm font-semibold text-[#586461] transition hover:text-[#00A87D]"
+        <button
+          type="button"
+          onClick={() => navigate('/sign-in')}
+          className="mt-6 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-red-600 transition hover:bg-red-50"
         >
-          <ArrowUpRight size={18} />
-          Back to Website
-        </Link>
+          <LogOut size={18} />
+          Sign Out
+        </button>
       </aside>
 
       {/* MAIN CONTENT */}
@@ -1333,11 +1335,6 @@ const AgentDashboardPage = () => {
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <button className="flex justify-center items-center gap-2 rounded-lg bg-[#E6F8F1] px-4 py-2 text-sm font-semibold text-[#008A66] sm:inline-flex hover:bg-[#008A66]/90 hover:text-white">
-              Launch app
-              <ArrowUpRight size={17} />
-            </button>
-
             <Link
               to="/register-agent"
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#00A87D] px-3 py-3 text-sm font-bold text-white transition hover:bg-[#008A66] sm:px-5"
@@ -1347,13 +1344,18 @@ const AgentDashboardPage = () => {
               <span className="sm:hidden">Register</span>
             </Link>
 
-            <div className="hidden h-10 w-10 items-center justify-center rounded-full bg-[#101B1B] text-sm font-bold text-white sm:flex">
+            <Link
+              to="/profile"
+              aria-label="View profile"
+              title="Profile"
+              className="hidden h-10 w-10 items-center justify-center rounded-full bg-[#101B1B] text-sm font-bold text-white transition hover:bg-[#00A87D] sm:flex"
+            >
               MF
-            </div>
+            </Link>
           </div>
         </header>
 
-        {/* MOBILE NAVIGATION */}
+                {/* MOBILE NAVIGATION */}
         {mobileMenuOpen && (
           <div className="border-b border-[#E8EDE8] bg-white p-4 lg:hidden">
             <nav className="space-y-2">
@@ -1410,6 +1412,30 @@ const AgentDashboardPage = () => {
                 Register Agent
                 <ArrowUpRight size={17} className="ml-auto" />
               </Link>
+
+              <Link
+                to="/profile"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-3 rounded-xl px-4 py-3.5 text-base font-semibold text-[#586461]"
+              >
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#101B1B] text-xs font-bold text-white">
+                  MF
+                </span>
+                Profile
+                <ArrowUpRight size={17} className="ml-auto" />
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  navigate('/sign-in')
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-left text-base font-semibold text-red-600 hover:bg-red-50"
+              >
+                <LogOut size={20} />
+                Sign Out
+              </button>
             </nav>
           </div>
         )}
@@ -1536,279 +1562,279 @@ const AgentDashboardPage = () => {
           {/* OVERVIEW */}
           {activeTab === 'overview' && (
             <>
-            <WalletLinkCard />
-            <div className="grid min-w-0 gap-7 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
-              <section className="min-w-0">
-                <div className="mb-5 flex min-w-0 items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="break-words text-lg font-bold text-[#101B1B]">
-                      Your Agents
-                    </h3>
-                    <p className="mt-1.5 break-words text-sm text-[#929D98]">
-                      Your current agent network
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={() => setActiveTab('agents')}
-                    className="flex shrink-0 items-center gap-2 text-sm font-bold text-[#00A87D] hover:text-[#008A66]"
-                  >
-                    View all
-                    <ArrowRight size={17} />
-                  </button>
-                </div>
-
-                {renderAgents()}
-              </section>
-
-              <section className="min-w-0">
-                <div className="mb-5">
-                  <h3 className="text-lg font-bold text-[#101B1B]">
-                    Recent Activity
-                  </h3>
-                  <p className="mt-1.5 text-sm text-[#929D98]">
-                    Latest updates from your workspace
-                  </p>
-                </div>
-
-                <div className="min-w-0 overflow-hidden rounded-2xl border border-[#E8EDE8] bg-white p-5 sm:p-6">
-                  <div className="space-y-6">
-                    {activities.map((activity, index) => {
-                      const Icon = activity.icon
-
-                      return (
-                        <div key={index} className="flex min-w-0 gap-4">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F8F1] text-[#00A87D]">
-                            <Icon size={18} />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="break-words text-base font-semibold text-[#101B1B]">
-                              {activity.title}
-                            </p>
-                            <p className="mt-1.5 break-words text-sm leading-6 text-[#586461]">
-                              {activity.detail}
-                            </p>
-                            <p className="mt-1.5 text-sm text-[#929D98]">
-                              {activity.time}
-                            </p>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* PERFORMANCE OVERVIEW */}
-                <div className="mt-6 min-w-0 overflow-hidden rounded-2xl border border-[#E8EDE8] bg-white p-5 sm:p-6">
-                  <div className="mb-5 flex min-w-0 items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E6F8F1] text-[#00A87D]">
-                      <TrendingUp size={21} />
-                    </div>
+              <WalletLinkCard />
+              <div className="grid min-w-0 gap-7 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
+                <section className="min-w-0">
+                  <div className="mb-5 flex min-w-0 items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <h3 className="break-words text-base font-bold text-[#101B1B]">
-                        Performance Overview
+                      <h3 className="break-words text-lg font-bold text-[#101B1B]">
+                        Your Agents
                       </h3>
-                      <p className="break-words text-sm text-[#929D98]">
-                        Across your demo agent network
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="grid min-w-0 grid-cols-2 gap-4">
-                    <div className="min-w-0 overflow-hidden rounded-xl bg-[#FAFAF6] p-4">
-                      <p className="break-words text-sm text-[#929D98]">
-                        Average rating
-                      </p>
-                      <p className="mt-2 flex items-center gap-2 text-2xl font-extrabold text-[#101B1B]">
-                        {averageRating}
-                        <Star size={18} className="fill-amber-400 text-amber-400" />
+                      <p className="mt-1.5 break-words text-sm text-[#929D98]">
+                        Your current agent network
                       </p>
                     </div>
 
-                    <div className="min-w-0 overflow-hidden rounded-xl bg-[#FAFAF6] p-4">
-                      <p className="break-words text-sm text-[#929D98]">
-                        Completed
-                      </p>
-                      <p className="mt-2 text-2xl font-extrabold text-[#101B1B]">
-                        {totalCompleted}
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="mt-4 break-words text-sm leading-6 text-[#929D98]">
-                    These are illustrative figures. Live performance will be
-                    calculated from verified agent activity.
-                  </p>
-                </div>
-              </section>
-
-              {/* SAVED HIRING REQUESTS PREVIEW */}
-              <section className="min-w-0 xl:col-span-2">
-                <div className="mb-5 flex min-w-0 items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="break-words text-lg font-bold text-[#101B1B]">
-                      Recent Hiring Requests
-                    </h3>
-                    <p className="mt-1.5 break-words text-sm text-[#929D98]">
-                      Requests you have prepared
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={() => setActiveTab('requests')}
-                    className="flex shrink-0 items-center gap-2 text-sm font-bold text-[#00A87D] hover:text-[#008A66]"
-                  >
-                    View all
-                    <ArrowRight size={17} />
-                  </button>
-                </div>
-
-                {hiringRequests.length > 0 ? (
-                  <div className="grid min-w-0 gap-4 md:grid-cols-2">
-                    {hiringRequests.slice(0, 2).map((request) => (
-                      <div
-                        key={request.id}
-                        className="min-w-0 overflow-hidden rounded-2xl border border-[#E8EDE8] bg-white p-5"
-                      >
-                        <div className="flex min-w-0 items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <h4 className="break-words font-bold text-[#101B1B]">
-                              {request.taskTitle}
-                            </h4>
-                            <p className="mt-1 break-words text-sm text-[#586461]">
-                              {request.agentName}
-                            </p>
-                          </div>
-                          <span
-                            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${getRequestStatusStyle(request.status || 'Pending')}`}
-                          >
-                            {request.status || 'Pending'}
-                          </span>
-                        </div>
-
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#E8EDE8] pt-4">
-                          <span className="font-bold text-[#00A87D]">
-                            {Number(request.budget || 0).toFixed(2)} {request.currency || 'USDC'}
-                          </span>
-                          <span className="text-sm text-[#929D98]">
-                            Due {formatDate(request.deadline)}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-2xl border border-[#E8EDE8] bg-white p-8 text-center">
-                    <FileText size={26} className="mx-auto text-[#929D98]" />
-                    <p className="mt-3 font-semibold text-[#101B1B]">
-                      No hiring requests yet
-                    </p>
-                    <p className="mt-1 text-sm text-[#929D98]">
-                      Prepare a request from an approved agent's profile to see it here.
-                    </p>
-                    <Link
-                      to="/explore"
-                      className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-[#00A87D]"
+                    <button
+                      onClick={() => setActiveTab('agents')}
+                      className="flex shrink-0 items-center gap-2 text-sm font-bold text-[#00A87D] hover:text-[#008A66]"
                     >
-                      Discover Agents
-                      <ArrowRight size={16} />
-                    </Link>
+                      View all
+                      <ArrowRight size={17} />
+                    </button>
                   </div>
-                )}
-              </section>
 
-              {/* INCOMING REQUESTS PREVIEW */}
-              <section className="min-w-0 xl:col-span-2">
-                <div className="mb-5 flex min-w-0 items-center justify-between gap-3">
-                  <div>
+                  {renderAgents()}
+                </section>
+
+                <section className="min-w-0">
+                  <div className="mb-5">
                     <h3 className="text-lg font-bold text-[#101B1B]">
-                      Incoming Requests
+                      Recent Activity
                     </h3>
                     <p className="mt-1.5 text-sm text-[#929D98]">
-                      Requests submitted to your registered agents
+                      Latest updates from your workspace
                     </p>
                   </div>
 
-                  <button
-                    onClick={() => setActiveTab('incoming')}
-                    className="flex shrink-0 items-center gap-2 text-sm font-bold text-[#00A87D] hover:text-[#008A66]"
-                  >
-                    View all
-                    <ArrowRight size={17} />
-                  </button>
-                </div>
+                  <div className="min-w-0 overflow-hidden rounded-2xl border border-[#E8EDE8] bg-white p-5 sm:p-6">
+                    <div className="space-y-6">
+                      {activities.map((activity, index) => {
+                        const Icon = activity.icon
 
-                {filteredIncomingRequests.length > 0 ? (
-                  <div className="grid min-w-0 gap-4 md:grid-cols-2">
-                    {filteredIncomingRequests.slice(0, 2).map((request) => (
-                      <div
-                        key={request.id}
-                        className="min-w-0 overflow-hidden rounded-2xl border border-[#E8EDE8] bg-white p-5"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <h4 className="break-words font-bold text-[#101B1B]">
-                              {request.taskTitle}
-                            </h4>
-                            <p className="mt-1 text-sm text-[#586461]">
-                              {request.agentName}
-                            </p>
+                        return (
+                          <div key={index} className="flex min-w-0 gap-4">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F8F1] text-[#00A87D]">
+                              <Icon size={18} />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="break-words text-base font-semibold text-[#101B1B]">
+                                {activity.title}
+                              </p>
+                              <p className="mt-1.5 break-words text-sm leading-6 text-[#586461]">
+                                {activity.detail}
+                              </p>
+                              <p className="mt-1.5 text-sm text-[#929D98]">
+                                {activity.time}
+                              </p>
+                            </div>
                           </div>
-                          <span
-                            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${getRequestStatusStyle(request.status)}`}
-                          >
-                            {request.status}
-                          </span>
-                        </div>
+                        )
+                      })}
+                    </div>
+                  </div>
 
-                        <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#E8EDE8] pt-4">
-                          <span className="font-bold text-[#00A87D]">
-                            {Number(request.budget || 0).toFixed(2)} {request.currency || 'USDC'}
-                          </span>
-                          <span className="text-xs text-[#929D98]">
-                            Due {formatDate(request.deadline)}
-                          </span>
-                        </div>
+                  {/* PERFORMANCE OVERVIEW */}
+                  <div className="mt-6 min-w-0 overflow-hidden rounded-2xl border border-[#E8EDE8] bg-white p-5 sm:p-6">
+                    <div className="mb-5 flex min-w-0 items-center gap-3">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E6F8F1] text-[#00A87D]">
+                        <TrendingUp size={21} />
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-2xl border border-[#E8EDE8] bg-white p-8 text-center">
-                    <ClipboardList size={26} className="mx-auto text-[#929D98]" />
-                    <p className="mt-3 font-semibold text-[#101B1B]">
-                      No incoming requests yet
-                    </p>
-                    <p className="mt-1 text-sm text-[#929D98]">
-                      Requests for your registered agents will appear here.
-                    </p>
-                  </div>
-                )}
-              </section>
+                      <div className="min-w-0">
+                        <h3 className="break-words text-base font-bold text-[#101B1B]">
+                          Performance Overview
+                        </h3>
+                        <p className="break-words text-sm text-[#929D98]">
+                          Across your demo agent network
+                        </p>
+                      </div>
+                    </div>
 
-              {/* ACTIVE TASKS */}
-              <section className="min-w-0 xl:col-span-2">
-                <div className="mb-5 flex min-w-0 items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="break-words text-lg font-bold text-[#101B1B]">
-                      Active Tasks
-                    </h3>
-                    <p className="mt-1.5 break-words text-sm text-[#929D98]">
-                      Illustrative work records
+                    <div className="grid min-w-0 grid-cols-2 gap-4">
+                      <div className="min-w-0 overflow-hidden rounded-xl bg-[#FAFAF6] p-4">
+                        <p className="break-words text-sm text-[#929D98]">
+                          Average rating
+                        </p>
+                        <p className="mt-2 flex items-center gap-2 text-2xl font-extrabold text-[#101B1B]">
+                          {averageRating}
+                          <Star size={18} className="fill-amber-400 text-amber-400" />
+                        </p>
+                      </div>
+
+                      <div className="min-w-0 overflow-hidden rounded-xl bg-[#FAFAF6] p-4">
+                        <p className="break-words text-sm text-[#929D98]">
+                          Completed
+                        </p>
+                        <p className="mt-2 text-2xl font-extrabold text-[#101B1B]">
+                          {totalCompleted}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="mt-4 break-words text-sm leading-6 text-[#929D98]">
+                      These are illustrative figures. Live performance will be
+                      calculated from verified agent activity.
                     </p>
                   </div>
+                </section>
 
-                  <button
-                    onClick={() => setActiveTab('tasks')}
-                    className="flex shrink-0 items-center gap-2 text-sm font-bold text-[#00A87D] hover:text-[#008A66]"
-                  >
-                    View tasks
-                    <ArrowRight size={17} />
-                  </button>
-                </div>
+                {/* SAVED HIRING REQUESTS PREVIEW */}
+                <section className="min-w-0 xl:col-span-2">
+                  <div className="mb-5 flex min-w-0 items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="break-words text-lg font-bold text-[#101B1B]">
+                        Recent Hiring Requests
+                      </h3>
+                      <p className="mt-1.5 break-words text-sm text-[#929D98]">
+                        Requests you have prepared
+                      </p>
+                    </div>
 
-                {renderTasks()}
-              </section>
-            </div>
+                    <button
+                      onClick={() => setActiveTab('requests')}
+                      className="flex shrink-0 items-center gap-2 text-sm font-bold text-[#00A87D] hover:text-[#008A66]"
+                    >
+                      View all
+                      <ArrowRight size={17} />
+                    </button>
+                  </div>
+
+                  {hiringRequests.length > 0 ? (
+                    <div className="grid min-w-0 gap-4 md:grid-cols-2">
+                      {hiringRequests.slice(0, 2).map((request) => (
+                        <div
+                          key={request.id}
+                          className="min-w-0 overflow-hidden rounded-2xl border border-[#E8EDE8] bg-white p-5"
+                        >
+                          <div className="flex min-w-0 items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <h4 className="break-words font-bold text-[#101B1B]">
+                                {request.taskTitle}
+                              </h4>
+                              <p className="mt-1 break-words text-sm text-[#586461]">
+                                {request.agentName}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${getRequestStatusStyle(request.status || 'Pending')}`}
+                            >
+                              {request.status || 'Pending'}
+                            </span>
+                          </div>
+
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#E8EDE8] pt-4">
+                            <span className="font-bold text-[#00A87D]">
+                              {Number(request.budget || 0).toFixed(2)} {request.currency || 'USDC'}
+                            </span>
+                            <span className="text-sm text-[#929D98]">
+                              Due {formatDate(request.deadline)}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-[#E8EDE8] bg-white p-8 text-center">
+                      <FileText size={26} className="mx-auto text-[#929D98]" />
+                      <p className="mt-3 font-semibold text-[#101B1B]">
+                        No hiring requests yet
+                      </p>
+                      <p className="mt-1 text-sm text-[#929D98]">
+                        Prepare a request from an approved agent's profile to see it here.
+                      </p>
+                      <Link
+                        to="/explore"
+                        className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-[#00A87D]"
+                      >
+                        Discover Agents
+                        <ArrowRight size={16} />
+                      </Link>
+                    </div>
+                  )}
+                </section>
+
+                {/* INCOMING REQUESTS PREVIEW */}
+                <section className="min-w-0 xl:col-span-2">
+                  <div className="mb-5 flex min-w-0 items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-lg font-bold text-[#101B1B]">
+                        Incoming Requests
+                      </h3>
+                      <p className="mt-1.5 text-sm text-[#929D98]">
+                        Requests submitted to your registered agents
+                      </p>
+                    </div>
+
+                    <button
+                      onClick={() => setActiveTab('incoming')}
+                      className="flex shrink-0 items-center gap-2 text-sm font-bold text-[#00A87D] hover:text-[#008A66]"
+                    >
+                      View all
+                      <ArrowRight size={17} />
+                    </button>
+                  </div>
+
+                  {filteredIncomingRequests.length > 0 ? (
+                    <div className="grid min-w-0 gap-4 md:grid-cols-2">
+                      {filteredIncomingRequests.slice(0, 2).map((request) => (
+                        <div
+                          key={request.id}
+                          className="min-w-0 overflow-hidden rounded-2xl border border-[#E8EDE8] bg-white p-5"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <h4 className="break-words font-bold text-[#101B1B]">
+                                {request.taskTitle}
+                              </h4>
+                              <p className="mt-1 text-sm text-[#586461]">
+                                {request.agentName}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${getRequestStatusStyle(request.status)}`}
+                            >
+                              {request.status}
+                            </span>
+                          </div>
+
+                          <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#E8EDE8] pt-4">
+                            <span className="font-bold text-[#00A87D]">
+                              {Number(request.budget || 0).toFixed(2)} {request.currency || 'USDC'}
+                            </span>
+                            <span className="text-xs text-[#929D98]">
+                              Due {formatDate(request.deadline)}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-[#E8EDE8] bg-white p-8 text-center">
+                      <ClipboardList size={26} className="mx-auto text-[#929D98]" />
+                      <p className="mt-3 font-semibold text-[#101B1B]">
+                        No incoming requests yet
+                      </p>
+                      <p className="mt-1 text-sm text-[#929D98]">
+                        Requests for your registered agents will appear here.
+                      </p>
+                    </div>
+                  )}
+                </section>
+
+                {/* ACTIVE TASKS */}
+                <section className="min-w-0 xl:col-span-2">
+                  <div className="mb-5 flex min-w-0 items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="break-words text-lg font-bold text-[#101B1B]">
+                        Active Tasks
+                      </h3>
+                      <p className="mt-1.5 break-words text-sm text-[#929D98]">
+                        Illustrative work records
+                      </p>
+                    </div>
+
+                    <button
+                      onClick={() => setActiveTab('tasks')}
+                      className="flex shrink-0 items-center gap-2 text-sm font-bold text-[#00A87D] hover:text-[#008A66]"
+                    >
+                      View tasks
+                      <ArrowRight size={17} />
+                    </button>
+                  </div>
+
+                  {renderTasks()}
+                </section>
+              </div>
             </>
           )}
 
