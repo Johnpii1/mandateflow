@@ -1,4 +1,3 @@
-
 import { Routes, Route } from 'react-router-dom'
 
 import LandingPage from './frontend/pages/LandingPage'
@@ -11,6 +10,7 @@ import AdminDashboardPage from './frontend/pages/AdminDashboardPage'
 import AdminVerificationPage from './frontend/pages/AdminVerificationPage'
 import SignInPage from './frontend/pages/SignInPage'
 import SignUpPage from './frontend/pages/SignUpPage'
+import ProfilePage from './frontend/pages/ProfilePage'
 import { ProtectedRoute } from './frontend/auth/ProtectedRoute'
 
 function App() {
@@ -25,6 +25,7 @@ function App() {
 
       <Route path="/dashboard" element={<ProtectedRoute><AgentDashboardPage /></ProtectedRoute>} />
       <Route path="/register-agent" element={<ProtectedRoute><RegisterAgentPage /></ProtectedRoute>} />
+      <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
 
       {/* Admin routes */}
       <Route path="/admin" element={<AdminDashboardPage />} />
