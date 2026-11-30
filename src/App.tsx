@@ -9,6 +9,7 @@ import AgentDashboardPage from './frontend/pages/AgentDashboardPage'
 import RegisterAgentPage from './frontend/pages/RegisterAgentPage'
 import AdminDashboardPage from './frontend/pages/AdminDashboardPage'
 import AdminVerificationPage from './frontend/pages/AdminVerificationPage'
+import ProfilePage from './frontend/pages/ProfilePage'
 import SignInPage from './frontend/pages/SignInPage'
 import SignUpPage from './frontend/pages/SignUpPage'
 import { ProtectedRoute } from './frontend/auth/ProtectedRoute'
@@ -20,6 +21,7 @@ function App() {
       <Route path="/sign-in" element={<SignInPage />} />
       <Route path="/sign-up" element={<SignUpPage />} />
       <Route path="/explore" element={<ExplorePage />} />
+      <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
       <Route path="/explore/:id" element={<AgentDetailsPage />} />
       <Route path="/hire/:id" element={<ProtectedRoute><HireAgentPage /></ProtectedRoute>} />
 
